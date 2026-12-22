@@ -28,22 +28,21 @@ public class CEO extends HumanMob {
     }
     @Override
     protected InteractionResult mobInteract(Player p, InteractionHand hand) {
-        if (!p.level().isClientSide) {
-            if (p instanceof ServerPlayer player) {
-                if (!PlayerDataUtils.getIsInitiated(player)) {
-                    player.sendSystemMessage(Component.literal("Welcome to the team! Remember, you can come to me with anything. Just you'll get fired if you do."));
-                    PlayerDataUtils.setPlanetContainer(player, new PlanetInventoryContainer());
-                    PlayerDataUtils.setArmorContainer(player, new PlanetArmorContainer());
-                    PlayerDataUtils.setInitiated(player, true);
-                    defaultItems().forEach(item -> PlayerDataUtils.getPlanetContainer(player).addItem(item));
-                    armor().forEach(item -> PlayerDataUtils.getArmorContainer(player).addItem(item));
-                } else if (hand == InteractionHand.MAIN_HAND) {
-                    player.openMenu(new SimpleMenuProvider((id, playerInv, container) -> new CEOMenu(id, playerInv, PlayerDataUtils.getPlanetContainer(player), PlayerDataUtils.getArmorContainer(player)), Component.literal("Forge Master")));
-                    return InteractionResult.SUCCESS;
-                }
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (p instanceof ServerPlayer player) {
+            if (!PlayerDataUtils.getIsInitiated(player)) {
+                player.sendSystemMessage(Component.literal("Welcome to the team! Remember, you can come to me with anything. Just you'll get fired if you do."));
+                PlayerDataUtils.setPlanetContainer(player, new PlanetInventoryContainer());
+                PlayerDataUtils.setArmorContainer(player, new PlanetArmorContainer());
+                PlayerDataUtils.setInitiated(player, true);
+                defaultItems().forEach(item -> PlayerDataUtils.getPlanetContainer(player).addItem(item));
+                armor().forEach(item -> PlayerDataUtils.getArmorContainer(player).addItem(item));
+            } else {
+                player.openMenu(new SimpleMenuProvider((id, playerInv, container) -> new CEOMenu(id, playerInv, PlayerDataUtils.getPlanetContainer(player), PlayerDataUtils.getArmorContainer(player)), Component.literal("CEO")));
             }
         }
-        return InteractionResult.PASS;
+        // Marked as handled on both sides, or the click goes on to use whatever is in the player's hands.
+        return InteractionResult.sidedSuccess(p.level().isClientSide);
     }
 
     private List<ItemStack> defaultItems() {

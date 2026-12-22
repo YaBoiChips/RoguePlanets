@@ -1,10 +1,18 @@
 package yaboichips.rogue_planets.capabilties.player;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
 import yaboichips.rogue_planets.capabilties.RogueCapabilities;
+import yaboichips.rogue_planets.network.RoguePackets;
+import yaboichips.rogue_planets.network.SendPlayerDataPacket;
 import yaboichips.rogue_planets.common.containers.PlanetArmorContainer;
 import yaboichips.rogue_planets.common.containers.PlanetInventoryContainer;
 import yaboichips.rogue_planets.common.containers.SaveableSimpleContainer;
+import yaboichips.rogue_planets.common.entities.goober.GooberData;
+import yaboichips.rogue_planets.common.items.augments.AugmentTarget;
+
+import java.util.HashSet;
+import java.util.Set;
 
 public class PlayerDataUtils {
     public static void setInitiated(ServerPlayer player, boolean value) {
@@ -15,12 +23,6 @@ public class PlayerDataUtils {
 
     public static boolean getIsInitiated(ServerPlayer player) {
         return player.getCapability(RogueCapabilities.PLAYER_DATA).map(IPlayerData::getIsInitiated).orElse(false);
-    }
-
-    public static void setCredits(ServerPlayer player, int value) {
-        player.getCapability(RogueCapabilities.PLAYER_DATA).ifPresent(cap -> {
-            cap.setCredits(value);
-        });
     }
 
     public static int getCredits(ServerPlayer player) {
@@ -49,12 +51,6 @@ public class PlayerDataUtils {
         return player.getCapability(RogueCapabilities.PLAYER_DATA).map(IPlayerData::getO2).orElse(0);
     }
 
-    public static void addO2(ServerPlayer player, int value) {
-        player.getCapability(RogueCapabilities.PLAYER_DATA).ifPresent(cap -> {
-            cap.setO2(cap.getO2() + value);
-        });
-    }
-
     public static void subO2(ServerPlayer player, int value) {
         player.getCapability(RogueCapabilities.PLAYER_DATA).ifPresent(cap -> {
             cap.setO2(cap.getO2() - value);
@@ -81,13 +77,65 @@ public class PlayerDataUtils {
         return player.getCapability(RogueCapabilities.PLAYER_DATA).map(IPlayerData::getArmorContainer).orElse(null);
     }
 
-    public static void setSavedInventory(ServerPlayer player, SaveableSimpleContainer value) {
+    /** Tells the client its O2 and credits, if either has changed since it was last told. */
+    public static void syncToClient(ServerPlayer player) {
         player.getCapability(RogueCapabilities.PLAYER_DATA).ifPresent(cap -> {
-            cap.setSavedInventory(value);
+            if (cap.markSynced()) {
+                RoguePackets.sendToPlayer(new SendPlayerDataPacket(cap.getO2(), cap.getCredits()), player);
+            }
         });
     }
 
-    public static SaveableSimpleContainer getSavedInventory(ServerPlayer player) {
-        return player.getCapability(RogueCapabilities.PLAYER_DATA).map(IPlayerData::getSavedInventory).orElse(null);
+    /** Puts the whole overworld inventory aside. Call before loading the planet loadout over it. */
+    public static void stashInventory(ServerPlayer player) {
+        player.getCapability(RogueCapabilities.PLAYER_DATA).ifPresent(cap -> {
+            // Stashing twice would save the planet kit over the player's own things.
+            if (cap.isInventoryStashed()) return;
+            Inventory inventory = player.getInventory();
+            SaveableSimpleContainer saved = new SaveableSimpleContainer(inventory.getContainerSize());
+            for (int i = 0; i < inventory.getContainerSize(); i++) {
+                saved.setItem(i, inventory.getItem(i).copy());
+            }
+            cap.setSavedInventory(saved);
+            cap.setInventoryStashed(true);
+            cap.setEquipmentStashed(true);
+        });
+    }
+
+    /** Puts the overworld inventory back. Whatever the player carried on the planet is gone. */
+    public static void restoreInventory(ServerPlayer player) {
+        player.getCapability(RogueCapabilities.PLAYER_DATA).ifPresent(cap -> {
+            if (!cap.isInventoryStashed()) return;
+            SaveableSimpleContainer saved = cap.getSavedInventory();
+            Inventory inventory = player.getInventory();
+            // If armor and off-hand were never put aside, leave what the player is wearing alone.
+            int slots = cap.isEquipmentStashed() ? inventory.getContainerSize() : inventory.items.size();
+            for (int i = 0; i < slots; i++) {
+                inventory.setItem(i, saved.getItem(i).copy());
+            }
+            cap.setInventoryStashed(false);
+            cap.setEquipmentStashed(false);
+        });
+    }
+
+    public static boolean hasStashedInventory(ServerPlayer player) {
+        return player.getCapability(RogueCapabilities.PLAYER_DATA).map(IPlayerData::isInventoryStashed).orElse(false);
+    }
+
+    /** The player's saved set itself, so changing it changes what is saved. */
+    public static Set<String> getMerchantFavorites(ServerPlayer player) {
+        return player.getCapability(RogueCapabilities.PLAYER_DATA).map(IPlayerData::getMerchantFavorites).orElseGet(HashSet::new);
+    }
+
+    public static int getGearResets(ServerPlayer player, AugmentTarget target) {
+        return player.getCapability(RogueCapabilities.PLAYER_DATA).map(cap -> cap.getGearResets(target)).orElse(0);
+    }
+
+    public static void addGearReset(ServerPlayer player, AugmentTarget target) {
+        player.getCapability(RogueCapabilities.PLAYER_DATA).ifPresent(cap -> cap.addGearReset(target));
+    }
+
+    public static GooberData getGooberData(ServerPlayer player) {
+        return player.getCapability(RogueCapabilities.PLAYER_DATA).map(IPlayerData::getGooberData).orElse(null);
     }
 }

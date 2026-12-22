@@ -12,6 +12,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import yaboichips.rogue_planets.capabilties.player.PlayerData;
 import yaboichips.rogue_planets.RoguePlanets;
 import yaboichips.rogue_planets.capabilties.player.PlayerDataUtils;
 import yaboichips.rogue_planets.core.RPEntities;
@@ -32,8 +33,6 @@ import java.util.function.Supplier;
 @Mod.EventBusSubscriber(modid = RoguePlanets.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class WaveSpawnEvents {
 
-    // Matches the O2 value CanonEntity grants on entry into a planet dimension - used as the "full tank" reference for intensity.
-    private static final int MAX_O2 = 19000;
     // Matches miner_dimension's min_y / bedrock ceiling - used as the depth reference for intensity.
     private static final int DEEP_Y = -64;
     private static final int SURFACE_Y = 128;
@@ -110,7 +109,7 @@ public class WaveSpawnEvents {
      */
     private static float computeIntensity(ServerPlayer player) {
         int o2 = PlayerDataUtils.getO2(player);
-        float o2Intensity = 1f - Mth.clamp(o2 / (float) MAX_O2, 0f, 1f);
+        float o2Intensity = 1f - Mth.clamp(o2 / (float) PlayerData.MAX_O2, 0f, 1f);
 
         float depthIntensity = 1f - Mth.clamp((float) (player.getY() - DEEP_Y) / (SURFACE_Y - DEEP_Y), 0f, 1f);
 

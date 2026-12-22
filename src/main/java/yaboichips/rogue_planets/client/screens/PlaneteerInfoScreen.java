@@ -19,25 +19,18 @@ public class PlaneteerInfoScreen extends Screen {
     @Override
     protected void init() {
         super.init();
+        // Runs again whenever the window is resized.
+        intDataList.clear();
+        addInt("Credits", credits, 10, 10);
     }
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
         this.renderBackground(guiGraphics);
-        addInt("Credits", credits, 10, 10);
         for (IntRenderData data : intDataList) {
-            if (data.description == null) {
-                guiGraphics.drawString(this.font, String.valueOf(data.value), data.x, data.y, 0xFFFFFF, false);
-            } else {
-                guiGraphics.drawString(this.font, data.description + ": " + data.value, data.x, data.y, 0xFFFFFF, false);
-
-            }
+            guiGraphics.drawString(this.font, data.description + ": " + data.value, data.x, data.y, 0xFFFFFF, false);
         }
         super.render(guiGraphics, mouseX, mouseY, partialTicks);
-    }
-
-    public void addInt(int value, int x, int y) {
-        this.intDataList.add(new IntRenderData(null, value, x, y));
     }
 
     public void addInt(String description, int value, int x, int y) {

@@ -1,8 +1,8 @@
 package yaboichips.rogue_planets.common.entities.workers.merchant;
 
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.common.Tags;
 import yaboichips.rogue_planets.core.RPItems;
 
 import java.util.ArrayList;
@@ -19,8 +19,8 @@ public record MerchantBuy(ItemStack item, int price){
     public static final MerchantBuy PYRITE = register(new MerchantBuy(RPItems.PYRITE.get().getDefaultInstance(), 5));
     public static final MerchantBuy AMBER = register(new MerchantBuy(RPItems.AMBER.get().getDefaultInstance(), 2));
     public static final MerchantBuy QUARTZINE = register(new MerchantBuy(RPItems.QUARTZINE.get().getDefaultInstance(), 1));
-    public static final MerchantBuy SPACE_TORCH = register(new MerchantBuy(RPItems.QUARTZINE.get().getDefaultInstance(), 1));
-    public static final MerchantBuy JERKY = register(new MerchantBuy(RPItems.QUARTZINE.get().getDefaultInstance(), 1));
+    public static final MerchantBuy SPACE_TORCH = register(new MerchantBuy(RPItems.SPACE_TORCH.get().getDefaultInstance(), 1));
+    public static final MerchantBuy JERKY = register(new MerchantBuy(RPItems.JERKY.get().getDefaultInstance(), 1));
     public static final MerchantBuy COBBLESTONE = register(new MerchantBuy(Items.COBBLESTONE.getDefaultInstance(), 0));
     public static final MerchantBuy DEEPSLATE = register(new MerchantBuy(Items.COBBLED_DEEPSLATE.getDefaultInstance(), 0));
 
@@ -31,5 +31,15 @@ public record MerchantBuy(ItemStack item, int price){
     public static MerchantBuy register(MerchantBuy sale) {
         BUYS.add(sale);
         return sale;
+    }
+
+    /** What one of these sells for, or -1 if it can't be sold at all. */
+    public static int priceOf(Item item) {
+        for (MerchantBuy buy : BUYS) {
+            if (buy.item().is(item)) {
+                return buy.price();
+            }
+        }
+        return -1;
     }
 }

@@ -1,57 +1,51 @@
 package yaboichips.rogue_planets;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
 import commoble.infiniverse.api.InfiniverseAPI;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.client.event.RenderGuiOverlayEvent;
-import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.capabilities.RegisterCapabilitiesEvent;
 import net.minecraftforge.event.AttachCapabilitiesEvent;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
-import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.slf4j.Logger;
-import yaboichips.rogue_planets.capabilties.ArmorData;
 import yaboichips.rogue_planets.capabilties.RogueCapabilities;
-import yaboichips.rogue_planets.capabilties.player.ClientPlayerData;
 import yaboichips.rogue_planets.capabilties.player.IPlayerData;
 import yaboichips.rogue_planets.capabilties.player.PlayerDataProvider;
 import yaboichips.rogue_planets.capabilties.player.PlayerDataUtils;
 import yaboichips.rogue_planets.common.commands.PartyCommand;
+import yaboichips.rogue_planets.common.entities.canon.CanonEntity;
+import yaboichips.rogue_planets.common.entities.goober.GooberEntity;
+import yaboichips.rogue_planets.common.entities.goober.GooberTrips;
 import yaboichips.rogue_planets.common.entities.monsters.GenericMonster;
 import yaboichips.rogue_planets.common.entities.workers.HumanMob;
-import yaboichips.rogue_planets.common.items.augments.AugmentType;
 import yaboichips.rogue_planets.common.items.augments.AugmentUtil;
 import yaboichips.rogue_planets.common.world.DimensionSeeds;
 import yaboichips.rogue_planets.core.RPEntities;
 import yaboichips.rogue_planets.network.RoguePackets;
-import yaboichips.rogue_planets.network.SendPlayerDataPacket;
 
-import java.util.Iterator;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.TreeMap;
 
-import static yaboichips.rogue_planets.core.RPBlockEntities.BLOCK_ENTITY_TYPES;
 import static yaboichips.rogue_planets.core.RPBlocks.BLOCKS;
 import static yaboichips.rogue_planets.core.RPEntities.ENTITIES;
 import static yaboichips.rogue_planets.core.RPItems.CREATIVE_MODE_TABS;
@@ -68,7 +62,8 @@ public class RoguePlanets {
     // Directly reference a slf4j logger
     private static final Logger LOGGER = LogUtils.getLogger();
     public static long currentTick = 0;
-    private static final Map<Long, Runnable> scheduledTasks = new ConcurrentHashMap<>();
+    // A list per tick, so tasks due on the same one don't replace each other.
+    private static final TreeMap<Long, List<Runnable>> scheduledTasks = new TreeMap<>();
     public static ResourceKey<Level> MINER_DIMENSION = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(MODID, "miner_dimension"));
 
     /*
@@ -85,12 +80,10 @@ public class RoguePlanets {
         ITEMS.register(modEventBus);
         MENUS.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
-        BLOCK_ENTITY_TYPES.register(modEventBus);
         FEATURES.register(modEventBus);
         modEventBus.addListener(this::onCommonSetup);
         modEventBus.addListener(this::registerCapabilities);
         modEventBus.addListener(this::entityAttributes);
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, Config.SPEC);
         LOGGER.info("Rogue Planets Registered");
     }
 
@@ -99,7 +92,6 @@ public class RoguePlanets {
     }
 
     public void registerCapabilities(RegisterCapabilitiesEvent event) {
-        event.register(ArmorData.class);
         event.register(IPlayerData.class);
     }
 
@@ -108,17 +100,21 @@ public class RoguePlanets {
         event.put(RPEntities.RP_MERCHANT.get(), HumanMob.createAttributes().build());
         event.put(RPEntities.AUGMENTOR.get(), HumanMob.createAttributes().build());
         event.put(RPEntities.CEO.get(), HumanMob.createAttributes().build());
+        event.put(RPEntities.MECHANIC.get(), HumanMob.createAttributes().build());
+        event.put(RPEntities.GOOBER.get(), GooberEntity.createAttributes().build());
 
         event.put(RPEntities.CYCLOPS.get(), GenericMonster.createAttributes().build());
         event.put(RPEntities.ALIEN.get(), GenericMonster.createAttributes().build());
     }
 
-    public static void scheduleTask(long tick, Runnable task) {
-        scheduledTasks.put(tick + RoguePlanets.currentTick, task);
+    /** Runs {@code task} on the server thread {@code delay} ticks from now. Only call this from that thread. */
+    public static void scheduleTask(long delay, Runnable task) {
+        scheduledTasks.computeIfAbsent(currentTick + delay, tick -> new ArrayList<>()).add(task);
     }
 
-    public static void clearTask() {
-        scheduledTasks.clear();
+    /** Whether this is one of the planets the canon makes. */
+    public static boolean isPlanet(ResourceKey<Level> dimension) {
+        return dimension.location().getNamespace().equals(MODID) && dimension.location().getPath().contains("planet");
     }
 
     @SubscribeEvent
@@ -137,8 +133,30 @@ public class RoguePlanets {
             return;
         if (event.getEntity() instanceof ServerPlayer player) {
             player.reviveCaps();
-            RoguePackets.sendToPlayer(new SendPlayerDataPacket(PlayerDataUtils.getO2(player), PlayerDataUtils.getCredits(player)), player);
+            recoverStranded(player);
+            PlayerDataUtils.syncToClient(player);
         }
+    }
+
+    // The launch itself is dropped by its own tasks once the player is gone.
+    @SubscribeEvent
+    public void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        CanonEntity.forgetLaunch(event.getEntity());
+    }
+
+    // A planet can be thrown away while someone is logged off on it, which drops them in the overworld
+    // still carrying the planet kit.
+    private void recoverStranded(ServerPlayer player) {
+        if (isPlanet(player.level().dimension()) || !PlayerDataUtils.hasStashedInventory(player)) return;
+        GooberTrips.leave(player, player.level().dimension());
+        PlayerDataUtils.restoreInventory(player);
+        // They kept their planet coordinates, which may well be inside the ground here.
+        ServerLevel level = player.serverLevel();
+        BlockPos pos = player.blockPosition();
+        level.getChunk(pos);
+        int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ());
+        player.teleportTo(level, player.getX(), surface, player.getZ(), player.getYRot(), player.getXRot());
+        player.resetFallDistance();
     }
 
     @SubscribeEvent
@@ -148,58 +166,59 @@ public class RoguePlanets {
 
         ResourceKey<Level> fromDimension = event.getOriginal().level().dimension();
 
-        // Check if the dimension the player is leaving belongs to your mod
-        if (fromDimension.location().getNamespace().equals(MODID)) {
+        // Check if the dimension the player is leaving is a planet
+        if (isPlanet(fromDimension)) {
             if (event.getEntity().getServer().getLevel(fromDimension).players().isEmpty()) {
                 InfiniverseAPI.get().markDimensionForUnregistration(event.getEntity().getServer(), fromDimension);
                 DimensionSeeds.remove(fromDimension);
             }
         }
-        if (event.isWasDeath()) {
-            event.getOriginal().reviveCaps();
-            event.getOriginal().getCapability(RogueCapabilities.PLAYER_DATA).ifPresent(oldStore ->
-                    event.getEntity().getCapability(RogueCapabilities.PLAYER_DATA).ifPresent(newStore ->
-                            newStore.deserializeNBT(oldStore.serializeNBT())
-                    )
-            );
-            event.getOriginal().invalidateCaps();
+        // The new player entity starts with blank data, whether it replaces a dead one or one
+        // coming back through the End's exit portal, so always carry it across.
+        event.getOriginal().reviveCaps();
+        event.getOriginal().getCapability(RogueCapabilities.PLAYER_DATA).ifPresent(oldStore ->
+                event.getEntity().getCapability(RogueCapabilities.PLAYER_DATA).ifPresent(newStore -> {
+                    newStore.deserializeNBT(oldStore.serializeNBT());
+                    // Only does anything if they died mid-trip.
+                    if (event.isWasDeath()) {
+                        newStore.getGooberData().loseTrip();
+                    }
+                })
+        );
+        event.getOriginal().invalidateCaps();
+
+        // Dying on a planet ends the trip without the canon, so the overworld inventory comes back here.
+        if (event.isWasDeath() && event.getEntity() instanceof ServerPlayer player) {
+            PlayerDataUtils.restoreInventory(player);
         }
-
-    }
-
-
-    @SubscribeEvent
-    public void onPlayerAttack(AttackEntityEvent event) {
-        event.getEntity().getCapability(RogueCapabilities.PLAYER_DATA).ifPresent(playerData -> {
-            //replace with potion effect
-//            if (playerData.isPyrolithActive()) {
-//                event.getTarget().setSecondsOnFire(30);
-//            }
-//            if (playerData.isAzuriumActive()) {
-//                ((LivingEntity) event.getTarget()).addEffect(new MobEffectInstance(MobEffects.LEVITATION, 200, 1));
-//            }
-        });
     }
 
     @SubscribeEvent
     public void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         ResourceKey<Level> fromDimension = event.getFrom();
-        // Check if the dimension the player is leaving belongs to your mod
-        if (fromDimension.location().getNamespace().equals(MODID)) {
-            if (event.getEntity().getServer().getLevel(fromDimension).players().isEmpty()) {
-                InfiniverseAPI.get().markDimensionForUnregistration(event.getEntity().getServer(), fromDimension);
-                DimensionSeeds.remove(fromDimension);
+        if (!isPlanet(fromDimension)) return;
+        if (event.getEntity() instanceof ServerPlayer player) {
+            GooberTrips.leave(player, fromDimension);
+            // However they got off the planet, they get their own things back.
+            if (!isPlanet(event.getTo())) {
+                PlayerDataUtils.restoreInventory(player);
             }
+        }
+        if (event.getEntity().getServer().getLevel(fromDimension).players().isEmpty()) {
+            InfiniverseAPI.get().markDimensionForUnregistration(event.getEntity().getServer(), fromDimension);
+            DimensionSeeds.remove(fromDimension);
         }
     }
 
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.side.isClient()) return;
+        // This fires at the start and the end of every tick; only act on one of them.
+        if (event.side.isClient() || event.phase != TickEvent.Phase.END) return;
         ServerPlayer player = (ServerPlayer) event.player;
-        RoguePackets.sendToPlayer(new SendPlayerDataPacket(PlayerDataUtils.getO2(player), PlayerDataUtils.getCredits(player)), player);
-        if (player.serverLevel().dimension().location().getNamespace().equals("rogueplanets")) {
-            int extraTanks = countExtraTanks(player);
+        PlayerDataUtils.syncToClient(player);
+        if (player.serverLevel().dimension().location().getNamespace().equals("rogueplanets")
+                && !player.isCreative() && !player.isSpectator()) {
+            int extraTanks = AugmentUtil.extraTanks(player);
             if (player.tickCount % (1 + extraTanks) == 0) {
                 PlayerDataUtils.subO2(player, 1);
             }
@@ -209,13 +228,6 @@ public class RoguePlanets {
                 }
             }
         }
-    }
-
-    private int countExtraTanks(ServerPlayer player) {
-        int tanks = 0;
-        if (AugmentUtil.getAugment(player.getItemBySlot(EquipmentSlot.HEAD)) == AugmentType.EXTRA_TANK) tanks++;
-        if (AugmentUtil.getAugment(player.getItemBySlot(EquipmentSlot.CHEST)) == AugmentType.EXTRA_TANK) tanks++;
-        return tanks;
     }
 
     @SubscribeEvent
@@ -230,18 +242,29 @@ public class RoguePlanets {
             return;
         }
         currentTick++;
-        Iterator<Map.Entry<Long, Runnable>> iterator = scheduledTasks.entrySet().iterator();
-        while (iterator.hasNext()) {
-            Map.Entry<Long, Runnable> entry = iterator.next();
-            if (entry.getKey() <= currentTick) {
+        while (!scheduledTasks.isEmpty() && scheduledTasks.firstKey() <= currentTick) {
+            for (Runnable task : scheduledTasks.pollFirstEntry().getValue()) {
                 try {
-                    entry.getValue().run();
+                    task.run();
                 } catch (Exception e) {
                     e.printStackTrace();
                     LOGGER.info("ROGUE PLANET SERVER EVENT KILLED ITSELF, YELL AT CHIPS");
                 }
-                iterator.remove();
             }
         }
+    }
+
+    // The overworld loads first, ahead of any planets still around from last time.
+    @SubscribeEvent
+    public void onLevelLoad(LevelEvent.Load event) {
+        if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD) {
+            DimensionSeeds.load(level);
+        }
+    }
+
+    // Tasks hold on to players and levels, which mustn't carry over into the next world opened.
+    @SubscribeEvent
+    public void onServerStopped(ServerStoppedEvent event) {
+        scheduledTasks.clear();
     }
 }

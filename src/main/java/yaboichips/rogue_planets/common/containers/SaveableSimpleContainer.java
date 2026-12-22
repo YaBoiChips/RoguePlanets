@@ -4,22 +4,11 @@ import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
-
-import java.util.Arrays;
 
 public class SaveableSimpleContainer extends SimpleContainer {
     public SaveableSimpleContainer(int slots) {
         super(slots);
-    }
-
-    public SaveableSimpleContainer(Inventory inventory) {
-        super(inventory.getContainerSize());
-        inventory.items.forEach(this::addItem);
-    }
-    public void addItems(ItemStack... items) {
-        Arrays.stream(items).toList().forEach(this::addItem);
     }
 
     public NonNullList<ItemStack> getItems() {

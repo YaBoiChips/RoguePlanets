@@ -2,10 +2,11 @@ package yaboichips.rogue_planets.common.world.features;
 
 import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
@@ -45,7 +46,8 @@ public class BeegStoneSpike extends Feature<NoneFeatureConfiguration> {
             for (int zOffset = -baseRadius; zOffset <= baseRadius; zOffset++) {
                 if (xOffset * xOffset + zOffset * zOffset <= baseRadius * baseRadius) {
                     BlockPos below = surface.offset(xOffset, -1, zOffset);
-                    if (!level.getBlockState(below).is(Blocks.STONE)) {
+                    BlockState ground = level.getBlockState(below);
+                    if (!ground.is(RPBlocks.VOIDSTONE.get()) && !ground.is(RPBlocks.MOSSY_VOIDSTONE.get())) {
                         return false;
                     }
                 }
@@ -57,6 +59,7 @@ public class BeegStoneSpike extends Feature<NoneFeatureConfiguration> {
                 for (int zOffset = -radius; zOffset <= radius; zOffset++) {
                     if (xOffset * xOffset + zOffset * zOffset <= radius * radius) {
                         BlockPos pos = BlockPos.containing(x + xOffset, y + i, z + zOffset);
+                        if (isTooFar(origin, pos)) continue;
                         if (level.getBlockState(pos).isAir() && level.isAreaLoaded(pos, 4)) {
                             if (random.nextFloat() < 0.7f) {
                                 level.setBlock(pos, RPBlocks.VOIDSTONE.get().defaultBlockState(), 2);
@@ -71,5 +74,11 @@ public class BeegStoneSpike extends Feature<NoneFeatureConfiguration> {
             z += dz;
         }
         return true;
+    }
+
+    // A feature may only reach one chunk out from the one being decorated, and a leaning spike can go further.
+    private static boolean isTooFar(BlockPos origin, BlockPos pos) {
+        return Math.abs(SectionPos.blockToSectionCoord(pos.getX()) - SectionPos.blockToSectionCoord(origin.getX())) > 1
+                || Math.abs(SectionPos.blockToSectionCoord(pos.getZ()) - SectionPos.blockToSectionCoord(origin.getZ())) > 1;
     }
 }

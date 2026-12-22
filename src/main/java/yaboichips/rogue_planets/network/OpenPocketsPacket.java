@@ -33,9 +33,9 @@ public class OpenPocketsPacket {
             ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
             ItemStack legs = player.getItemBySlot(EquipmentSlot.LEGS);
             ItemStack owner;
-            if (AugmentUtil.getAugment(chest) == AugmentType.POCKETS) {
+            if (AugmentUtil.hasAugment(chest, AugmentType.POCKETS)) {
                 owner = chest;
-            } else if (AugmentUtil.getAugment(legs) == AugmentType.POCKETS) {
+            } else if (AugmentUtil.hasAugment(legs, AugmentType.POCKETS)) {
                 owner = legs;
             } else {
                 player.sendSystemMessage(Component.literal("You need the Pockets augment on your Jacket or Pantaloons."));

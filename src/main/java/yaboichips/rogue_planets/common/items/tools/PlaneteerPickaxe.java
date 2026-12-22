@@ -36,7 +36,7 @@ public class PlaneteerPickaxe extends PickaxeItem implements LevelableItem {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (AugmentUtil.getAugment(stack) == AugmentType.WALL_JUMP) {
+        if (AugmentUtil.hasAugment(stack, AugmentType.WALL_JUMP)) {
             if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer && !player.getCooldowns().isOnCooldown(this)) {
                 Vec3 look = player.getLookAngle();
                 player.setDeltaMovement(player.getDeltaMovement().add(look.x * WALL_JUMP_HORIZONTAL, WALL_JUMP_VERTICAL, look.z * WALL_JUMP_HORIZONTAL));
@@ -44,9 +44,6 @@ public class PlaneteerPickaxe extends PickaxeItem implements LevelableItem {
                 player.getCooldowns().addCooldown(this, WALL_JUMP_COOLDOWN_TICKS);
             }
             return InteractionResultHolder.success(stack);
-        }
-        if (player.getMainHandItem().getDamageValue()< 1) {
-            return InteractionResultHolder.fail(player.getMainHandItem());
         }
         return super.use(level, player, hand);
     }
@@ -62,7 +59,7 @@ public class PlaneteerPickaxe extends PickaxeItem implements LevelableItem {
             return 0.0F;
         }
         float speed = (float) Math.round(super.getDestroySpeed(stack, state) * Math.pow(1 + 0.1, getLevel(stack)));
-        if (AugmentUtil.getAugment(stack) == AugmentType.BERSERK_MINING) {
+        if (AugmentUtil.hasAugment(stack, AugmentType.BERSERK_MINING)) {
             float wornFraction = stack.getDamageValue() / (float) stack.getMaxDamage();
             speed *= 1.0F + wornFraction;
         }
@@ -81,7 +78,8 @@ public class PlaneteerPickaxe extends PickaxeItem implements LevelableItem {
 
     @Override
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
-        if (stack.getDamageValue() >= stack.getMaxDamage() - 1) {
+        // Hitting something wears it by 2, so stop before that can break it.
+        if (stack.getDamageValue() >= stack.getMaxDamage() - 2) {
             return false;
         }
         return super.hurtEnemy(stack, target, attacker);
@@ -92,8 +90,11 @@ public class PlaneteerPickaxe extends PickaxeItem implements LevelableItem {
         if (stack.getItem() instanceof LevelableItem) {
             components.add(Component.literal("Level " + stack.getTag().getInt("Level")));
         }
-        AugmentType augment = AugmentUtil.getAugment(stack);
-        components.add(Component.literal(augment == null ? "No augment installed" : "Augment: " + augment.getDisplayName()));
+        List<AugmentType> augments = AugmentUtil.getAugments(stack);
+        if (augments.isEmpty()) {
+            components.add(Component.literal("No augment installed"));
+        }
+        augments.forEach(augment -> components.add(Component.literal("Augment: " + augment.getDisplayName())));
         super.appendHoverText(stack, p_41422_, components, p_41424_);
     }
 
@@ -106,7 +107,8 @@ public class PlaneteerPickaxe extends PickaxeItem implements LevelableItem {
 
     @Override
     public boolean canPerformAction(ItemStack stack, ToolAction toolAction) {
-        if (stack.getDamageValue() <= 1){
+        // Worn out, it can't do anything until it's repaired.
+        if (stack.getDamageValue() >= stack.getMaxDamage() - 1) {
             return false;
         }
         return super.canPerformAction(stack, toolAction);

@@ -61,6 +61,10 @@ public class PartyCommand {
                                         ctx.getSource().sendFailure(Component.literal("Only the party leader can remove players."));
                                         return 0;
                                     }
+                                    if (target.getUUID().equals(player.getUUID())) {
+                                        ctx.getSource().sendFailure(Component.literal("You can't remove yourself. Use /party leave or /party disband."));
+                                        return 0;
+                                    }
                                     if (!data.isInParty(target.getUUID()) || data.getParty(target.getUUID()) != data.getParty(player.getUUID())) {
                                         ctx.getSource().sendFailure(Component.literal("That player is not in your party."));
                                         return 0;

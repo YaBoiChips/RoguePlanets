@@ -17,7 +17,6 @@ public class RPScreenUtil {
     public static final ResourceLocation BACKGROUND = new ResourceLocation(MODID, "textures/gui/background.png");
     private static final int BACKGROUND_SIZE = 640;
     private static final float BACKGROUND_ALPHA = 1;
-    private static final int PANEL_TINT = 0x90000000;
     private static final int PANEL_BORDER = 0xFF8B8B8B;
 
     private static final int SLOT_BORDER = 0xFF8B8B8B;
@@ -33,7 +32,6 @@ public class RPScreenUtil {
         guiGraphics.blit(BACKGROUND, x, y, width, height, 0, 0, BACKGROUND_SIZE, BACKGROUND_SIZE, BACKGROUND_SIZE, BACKGROUND_SIZE);
         RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
 
-//        guiGraphics.fill(x, y, x + width, y + height, PANEL_TINT);
         guiGraphics.fill(x, y, x + width, y + 1, PANEL_BORDER);
         guiGraphics.fill(x, y + height - 1, x + width, y + height, PANEL_BORDER);
         guiGraphics.fill(x, y, x + 1, y + height, PANEL_BORDER);

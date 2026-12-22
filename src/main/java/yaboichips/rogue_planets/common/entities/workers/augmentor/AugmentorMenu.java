@@ -2,164 +2,139 @@ package yaboichips.rogue_planets.common.entities.workers.augmentor;
 
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.SimpleContainer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.Nullable;
-import yaboichips.rogue_planets.common.containers.PlanetArmorContainer;
-import yaboichips.rogue_planets.common.containers.PlanetInventoryContainer;
-import yaboichips.rogue_planets.common.items.augments.AugmentItem;
+import yaboichips.rogue_planets.capabilties.player.PlayerDataUtils;
+import yaboichips.rogue_planets.common.entities.goober.GooberData;
+import yaboichips.rogue_planets.common.entities.workers.GearMenu;
 import yaboichips.rogue_planets.common.items.augments.AugmentTarget;
 import yaboichips.rogue_planets.common.items.augments.AugmentType;
 import yaboichips.rogue_planets.common.items.augments.AugmentUtil;
+import yaboichips.rogue_planets.core.RPItems;
 import yaboichips.rogue_planets.core.RPMenus;
 
-public class AugmentorMenu extends AbstractContainerMenu {
-    public static final int PREVIEW_SLOT = 0;
-    public static final int AUGMENT_SLOT = 1;
-    public static final int INV_SLOT_START = 2;
-    public static final int INV_SLOT_END = INV_SLOT_START + 36;
+import java.util.ArrayList;
+import java.util.List;
 
-    private final PlanetArmorContainer armor;
-    private final PlanetInventoryContainer planetInventory;
-    private final SimpleContainer augmentContainer = new SimpleContainer(1);
-    private final SimpleContainer previewContainer = new SimpleContainer(1);
+/**
+ * Installs augments on gear. The blank augments come from the player's inventory and the Goober's
+ * bag, and the button pressed decides which ability one becomes.
+ */
+public class AugmentorMenu extends GearMenu {
+    public static final int CENTER_X = 120;
+    public static final int GEAR_Y = 42;
 
-    public final Player player;
-    @Nullable
-    private AugmentTarget selectedTarget;
+    private final DataSlot owned;
+    private final DataSlot[] slotCounts = new DataSlot[AugmentTarget.values().length];
+    private AugmentTarget shown = AugmentTarget.HELMET;
 
-    public AugmentorMenu(int id, Inventory playerInventory, PlanetInventoryContainer planetInventory, PlanetArmorContainer armor) {
-        super(RPMenus.AUGMENTOR_MENU.get(), id);
-        this.planetInventory = planetInventory;
-        this.armor = armor;
-        this.player = playerInventory.player;
+    public AugmentorMenu(int id, Inventory playerInventory, Container planetInventory, Container armor) {
+        this(id, playerInventory, gearIn(planetInventory, armor), true);
+    }
 
-        // Centered horizontally over the Apply Augment button (x + 128, width 110) in AugmentorScreen.
-        int itemColumnX = 174;
+    private AugmentorMenu(int id, Inventory playerInventory, Container gear, boolean server) {
+        super(RPMenus.AUGMENTOR_MENU.get(), id, playerInventory);
+        for (AugmentTarget target : AugmentTarget.values()) {
+            addGearSlot(gear, target, CENTER_X, GEAR_Y, () -> shown == target);
+        }
+        for (AugmentTarget target : AugmentTarget.values()) {
+            slotCounts[target.ordinal()] = addDataSlot(!server ? DataSlot.standalone() : new DataSlot() {
+                @Override
+                public int get() {
+                    return AugmentUtil.slotCount(target, PlayerDataUtils.getGearResets((ServerPlayer) player, target));
+                }
 
-        this.addSlot(new Slot(previewContainer, 0, itemColumnX, 24) {
+                @Override
+                public void set(int value) {
+                }
+            });
+        }
+        this.owned = addDataSlot(!server ? DataSlot.standalone() : new DataSlot() {
             @Override
-            public boolean mayPlace(ItemStack stack) {
-                return false;
+            public int get() {
+                return sources().stream().filter(AugmentorMenu::isAugment).mapToInt(ItemStack::getCount).sum();
             }
 
             @Override
-            public boolean mayPickup(Player player) {
-                return false;
+            public void set(int value) {
             }
         });
-
-        this.addSlot(new Slot(augmentContainer, 0, itemColumnX, 58) {
-            @Override
-            public boolean mayPlace(ItemStack stack) {
-                return stack.getItem() instanceof AugmentItem;
-            }
-        });
-
-        // Centered horizontally in the 256-wide panel: (256 - 9 * 18) / 2 = 47.
-        int inventoryX = 47;
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(playerInventory, col + row * 9 + 9, inventoryX + col * 18, 140 + row * 18));
-            }
-        }
-        for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(playerInventory, col, inventoryX + col * 18, 198));
-        }
     }
 
     public AugmentorMenu(int id, Inventory inventory, FriendlyByteBuf buf) {
-        this(id, inventory, new PlanetInventoryContainer(), new PlanetArmorContainer());
+        this(id, inventory, emptyGear(), false);
     }
 
-    public void selectTarget(AugmentTarget target) {
-        this.selectedTarget = target;
-        refreshPreview();
+    /** Which piece's slot is on screen. */
+    public void showGear(AugmentTarget target) {
+        this.shown = target;
     }
 
-    private void refreshPreview() {
-        ItemStack preview = ItemStack.EMPTY;
-        if (selectedTarget != null) {
-            ItemStack target = AugmentUtil.getTargetItem(selectedTarget, armor, planetInventory);
-            if (!target.isEmpty()) {
-                preview = target.copy();
-            }
-        }
-        previewContainer.setItem(0, preview);
+    /** How many augments a piece can hold. */
+    public int getSlotCount(AugmentTarget target) {
+        return Math.max(1, slotCounts[target.ordinal()].get());
     }
 
-    public void applyAugment() {
-        if (player.level().isClientSide()) return;
-        if (selectedTarget == null) {
-            player.sendSystemMessage(Component.literal("Select an item to augment first."));
-            return;
-        }
-        ItemStack targetItem = AugmentUtil.getTargetItem(selectedTarget, armor, planetInventory);
-        if (targetItem.isEmpty()) {
-            player.sendSystemMessage(Component.literal("You don't have that item."));
-            return;
-        }
-        if (AugmentUtil.hasAugment(targetItem)) {
-            player.sendSystemMessage(Component.literal("That item already has an augment installed."));
-            return;
-        }
-        ItemStack augmentStack = augmentContainer.getItem(0);
-        if (!(augmentStack.getItem() instanceof AugmentItem augmentItem) || !augmentItem.getType().isValidFor(selectedTarget)) {
-            player.sendSystemMessage(Component.literal("Place a matching augment in the slot first."));
-            return;
-        }
+    public int getOwned() {
+        return owned.get();
+    }
 
-        AugmentType type = augmentItem.getType();
-        AugmentUtil.setAugment(targetItem, type);
-        augmentStack.shrink(1);
-        player.sendSystemMessage(Component.literal("Installed " + type.getDisplayName() + "."));
-        refreshPreview();
+    private static boolean isAugment(ItemStack stack) {
+        return stack.is(RPItems.AUGMENT.get());
+    }
+
+    // Every stack an augment can be taken from, the player's inventory first.
+    private List<ItemStack> sources() {
+        List<ItemStack> stacks = new ArrayList<>();
+        Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            stacks.add(inventory.getItem(i));
+        }
+        GooberData goober = player instanceof ServerPlayer serverPlayer ? PlayerDataUtils.getGooberData(serverPlayer) : null;
+        if (goober != null) {
+            stacks.addAll(goober.getInventory().getItems());
+        }
+        return stacks;
+    }
+
+    // Button ids travel as a single byte, so the pair is packed tightly.
+    public static int installButton(AugmentType type, AugmentTarget target) {
+        return type.ordinal() * AugmentTarget.values().length + target.ordinal();
     }
 
     @Override
-    public void removed(Player player) {
-        super.removed(player);
-        ItemStack leftover = augmentContainer.removeItemNoUpdate(0);
-        if (!leftover.isEmpty() && !player.getInventory().add(leftover)) {
-            player.drop(leftover, false);
+    public boolean clickMenuButton(Player clicker, int id) {
+        int targets = AugmentTarget.values().length;
+        if (!(clicker instanceof ServerPlayer) || id < 0 || id >= AugmentType.values().length * targets) return false;
+        AugmentType type = AugmentType.values()[id / targets];
+        AugmentTarget target = AugmentTarget.values()[id % targets];
+        if (!type.isValidFor(target)) return false;
+
+        ItemStack gear = getGear(target);
+        if (gear.isEmpty()) {
+            clicker.sendSystemMessage(Component.literal("You don't have that item."));
+            return false;
         }
-    }
-
-    @Override
-    public ItemStack quickMoveStack(Player player, int index) {
-        Slot slot = this.slots.get(index);
-        if (!slot.hasItem()) return ItemStack.EMPTY;
-
-        ItemStack original = slot.getItem();
-        ItemStack copy = original.copy();
-
-        if (index == PREVIEW_SLOT) {
-            return ItemStack.EMPTY;
-        } else if (index == AUGMENT_SLOT) {
-            if (!this.moveItemStackTo(original, INV_SLOT_START, INV_SLOT_END, true)) {
-                return ItemStack.EMPTY;
-            }
-        } else {
-            if (!(original.getItem() instanceof AugmentItem)) return ItemStack.EMPTY;
-            if (!this.moveItemStackTo(original, AUGMENT_SLOT, AUGMENT_SLOT + 1, false)) {
-                return ItemStack.EMPTY;
-            }
+        if (AugmentUtil.hasAugment(gear, type)) {
+            clicker.sendSystemMessage(Component.literal(type.getDisplayName() + " is already installed."));
+            return false;
         }
-
-        if (original.isEmpty()) {
-            slot.setByPlayer(ItemStack.EMPTY);
-        } else {
-            slot.setChanged();
+        if (AugmentUtil.getAugments(gear).size() >= getSlotCount(target)) {
+            clicker.sendSystemMessage(Component.literal("That item has no free augment slot."));
+            return false;
         }
-        return copy;
-    }
-
-    @Override
-    public boolean stillValid(Player player) {
-        return planetInventory.stillValid(player);
+        ItemStack blank = sources().stream().filter(AugmentorMenu::isAugment).findFirst().orElse(null);
+        if (blank == null) {
+            clicker.sendSystemMessage(Component.literal("You don't have an augment."));
+            return false;
+        }
+        AugmentUtil.addAugment(gear, type);
+        blank.shrink(1);
+        clicker.sendSystemMessage(Component.literal("Installed " + type.getDisplayName() + "."));
+        return true;
     }
 }

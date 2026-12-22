@@ -23,16 +23,17 @@ public class ForgeMaster extends HumanMob {
 
     @Override
     protected InteractionResult mobInteract(Player p, InteractionHand hand) {
-        if (!p.level().isClientSide) {
-            if (p instanceof ServerPlayer player) {
-                if (hand == InteractionHand.MAIN_HAND) {
-                    player.openMenu(new SimpleMenuProvider((id, playerInv, container) ->
-                            new ForgeMasterMenu(id, playerInv, PlayerDataUtils.getPlanetContainer(player), PlayerDataUtils.getArmorContainer(player)), Component.literal("Forge Master")));
-                    return InteractionResult.SUCCESS;
-                }
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (p instanceof ServerPlayer player) {
+            if (!PlayerDataUtils.getIsInitiated(player)) {
+                player.sendSystemMessage(Component.literal("Who are you? I only forge for qualified personal!"));
+            } else {
+                player.openMenu(new SimpleMenuProvider((id, playerInv, container) ->
+                        new ForgeMasterMenu(id, playerInv, PlayerDataUtils.getPlanetContainer(player), PlayerDataUtils.getArmorContainer(player)), Component.literal("Forge Master")));
             }
         }
-        return InteractionResult.PASS;
+        // Marked as handled on both sides, or the click goes on to use whatever is in the player's hands.
+        return InteractionResult.sidedSuccess(p.level().isClientSide);
     }
 
     @Override

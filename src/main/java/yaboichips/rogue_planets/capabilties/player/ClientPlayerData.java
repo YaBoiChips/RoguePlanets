@@ -1,7 +1,6 @@
 package yaboichips.rogue_planets.capabilties.player;
 
 public class ClientPlayerData {
-    private static boolean isInitiated;
     private static int credits;
     private static int o2;
 
@@ -20,13 +19,5 @@ public class ClientPlayerData {
 
     public static void setCredits(int credits) {
         ClientPlayerData.credits = credits;
-    }
-
-    public static boolean isIsInitiated() {
-        return isInitiated;
-    }
-
-    public static void setIsInitiated(boolean isInitiated) {
-        ClientPlayerData.isInitiated = isInitiated;
     }
 }

@@ -14,7 +14,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import yaboichips.rogue_planets.RoguePlanets;
 
-import static yaboichips.rogue_planets.RoguePlanets.clearTask;
 
 public class RopeBlockItem extends BlockItem {
     public RopeBlockItem(Block p_40565_, Properties p_40566_) {
@@ -28,33 +27,30 @@ public class RopeBlockItem extends BlockItem {
         if (player == null) {
             return InteractionResult.FAIL;
         }
-        BlockPos clickedPos = context.getClickedPos();
-        scheduleRopePlacement(level, clickedPos.below(), player);
+        // Only the server places rope; the client just shows what it's sent.
+        if (level instanceof ServerLevel serverLevel) {
+            scheduleRopePlacement(serverLevel, context.getClickedPos().below(), player);
+        }
         return InteractionResult.CONSUME;
     }
 
-    private void scheduleRopePlacement(Level serverLevel, BlockPos startPos, Player player) {
-        RoguePlanets.scheduleTask(10, () -> {
-            placeRope(serverLevel, startPos, player);
-        });
+    private void scheduleRopePlacement(ServerLevel level, BlockPos startPos, Player player) {
+        RoguePlanets.scheduleTask(10, () -> placeRope(level, startPos, player));
     }
 
-    private void placeRope(Level level, BlockPos currentPos, Player player) {
-        if (!level.isEmptyBlock(currentPos)) {
-            clearTask();
+    private void placeRope(ServerLevel level, BlockPos currentPos, Player player) {
+        // Not placing the next one is what ends this rope: at the ground, or once its owner is gone.
+        if (!player.isAlive() || player.level() != level || level.isOutsideBuildHeight(currentPos)
+                || !level.isEmptyBlock(currentPos)) {
             return;
         }
         ItemStack ropeStack = findRopeInInventory(player);
         if (ropeStack == ItemStack.EMPTY) {
-            clearTask();
             return;
         }
-        if (level instanceof ServerLevel serverLevel) {
-            serverLevel.setBlock(currentPos, this.getBlock().defaultBlockState(), 3);
-            serverLevel.playSound(null, currentPos, SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 1, 1);
-        } else {
-            level.addParticle(ParticleTypes.POOF, currentPos.getX(), currentPos.getY(), currentPos.getZ(), 0, 0, 0);
-        }
+        level.setBlock(currentPos, this.getBlock().defaultBlockState(), 3);
+        level.playSound(null, currentPos, SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 1, 1);
+        level.sendParticles(ParticleTypes.POOF, currentPos.getX() + 0.5, currentPos.getY() + 0.5, currentPos.getZ() + 0.5, 1, 0, 0, 0, 0);
         if (!player.isCreative()) {
             ropeStack.shrink(1);
         }

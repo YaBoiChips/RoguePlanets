@@ -3,127 +3,124 @@ package yaboichips.rogue_planets.common.entities.workers.merchant;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
-import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import yaboichips.rogue_planets.capabilties.player.PlayerDataUtils;
 import yaboichips.rogue_planets.core.RPItems;
 import yaboichips.rogue_planets.core.RPMenus;
 
+import java.util.HashSet;
 import java.util.Set;
-import java.util.function.Predicate;
 
 public class MerchantMenu extends AbstractContainerMenu {
 
+    private static final int INVENTORY_SLOTS = 36;
+
+    // Where purchases go. It isn't shown.
     private final SimpleContainer container;
+    // Item ids. On the server this is the player's saved set, so changes to it persist.
+    private final Set<String> favorites;
+    // How many of each sale's item are waiting for the next trip.
+    private final DataSlot[] packed = new DataSlot[MerchantSales.SALES.size()];
 
     public Player player;
 
-    public Slot sellSlot;
 
-
-    public MerchantMenu(int id, Inventory playerInventory, SimpleContainer container, Container armor) {
+    public MerchantMenu(int id, Inventory playerInventory, SimpleContainer container, Set<String> favorites) {
         super(RPMenus.MERCHANT_MENU.get(), id);
-        checkContainerSize(container, 36);
         this.container = container;
+        this.favorites = favorites;
         this.player = playerInventory.player;
-        int slotID = 0;
+        for (int i = 0; i < packed.length; i++) {
+            Item item = MerchantSales.SALES.get(i).item().getItem();
+            packed[i] = addDataSlot(!(this.player instanceof ServerPlayer) ? DataSlot.standalone() : new DataSlot() {
+                @Override
+                public int get() {
+                    return container.countItem(item);
+                }
 
-        for (int i = 0; i < 9; i++) {
-            this.addSlot(new Slot(container, slotID, 88 + i * 18, 232));
-            slotID++;
+                @Override
+                public void set(int value) {
+                }
+            });
         }
-        for (int i = 0; i < 3; i++) {
-            for (int j = 0; j < 9; j++) {
-                this.addSlot(new Slot(container, slotID, 88 + j * 18, 174 + i * 18));
-                slotID++;
-            }
-        }
-        for (int i = 0; i < 4; i++) {
-            this.addSlot(new Slot(armor, i, 88 + i * 18, 151));
-        }
-        sellSlot = new Slot(new SimpleContainer(1), 0, 160, 58);
-        this.addSlot(sellSlot);
     }
 
-    public MerchantMenu(int i, Inventory inventory, FriendlyByteBuf friendlyByteBuf) {
-        this(i, inventory, new SimpleContainer(36), new SimpleContainer(4));
+    public int getPacked(int sale) {
+        return packed[sale].get();
     }
+
+    public MerchantMenu(int i, Inventory inventory, FriendlyByteBuf buf) {
+        this(i, inventory, new SimpleContainer(INVENTORY_SLOTS), buf.readCollection(HashSet::new, FriendlyByteBuf::readUtf));
+    }
+
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        ItemStack itemstack = ItemStack.EMPTY;
-        Slot slot = this.slots.get(index);
-        if (slot.hasItem()) {
-            ItemStack itemstack1 = slot.getItem();
-            itemstack = itemstack1.copy();
-            if (index < 36) {
-                if (!this.moveItemStackTo(itemstack1, 36, this.slots.size(), true)) {
-                    return ItemStack.EMPTY;
-                }
-            } else if (!this.moveItemStackTo(itemstack1, 0, 36, false)) {
-                return ItemStack.EMPTY;
-            }
-            if (itemstack1.isEmpty()) {
-                slot.setByPlayer(ItemStack.EMPTY);
-            } else {
-                slot.setChanged();
-            }
-        }
-
-        return itemstack;
+        return ItemStack.EMPTY;
     }
+
     @Override
     public boolean stillValid(Player player) {
-        return container.stillValid(player);
+        return true;
     }
 
-//    @Override
-//    public void clicked(int slot, int p_150401_, ClickType clickType, Player p_150403_) {
-//        if (slot >= 0) {
-//            super.clicked(slot, p_150401_, clickType, p_150403_);
-//        }
-//    }
+    // Button ids travel as a single byte, two per sale: buy and favorite.
+    public static int buyButton(int sale) {
+        return sale * 2;
+    }
 
-    public void purchaseItem(ItemStack stack, int price) {
-        if (!player.level().isClientSide()) {
-            if (PlayerDataUtils.getCredits((ServerPlayer) player) >= price) {
-                if (stack.is(RPItems.PLANETEER_PICKAXE.get())) {
-                    if (container.hasAnyOf(Set.of(stack.getItem()))){
-                        player.sendSystemMessage(Component.literal("You already have a pickaxe"));
-                    }
-                    else {
-                        player.sendSystemMessage(Component.literal("Don't Lose this one u BOZO"));
-                        this.container.addItem(stack);
-                    }
-                } else {
-                    this.container.addItem(stack);
-                    PlayerDataUtils.subCredits((ServerPlayer) player, price);
-                }
-            }
-        } else {
-            player.sendSystemMessage(Component.literal("You need " + (price - PlayerDataUtils.getCredits((ServerPlayer) player)) + " more Credits"));
+    public static int favoriteButton(int sale) {
+        return sale * 2 + 1;
+    }
+
+    @Override
+    public boolean clickMenuButton(Player player, int id) {
+        int index = id / 2;
+        if (id < 0 || index >= MerchantSales.SALES.size()) return false;
+        MerchantSales sale = MerchantSales.SALES.get(index);
+        if (id == favoriteButton(index)) {
+            toggleFavorite(sale);
+        } else if (player instanceof ServerPlayer serverPlayer) {
+            purchase(serverPlayer, sale);
+        }
+        return true;
+    }
+
+    public boolean isFavorite(MerchantSales sale) {
+        return favorites.contains(sale.id());
+    }
+
+    private void toggleFavorite(MerchantSales sale) {
+        if (!favorites.remove(sale.id())) {
+            favorites.add(sale.id());
         }
     }
 
-    public void buyFromPlayer(){
-        for (MerchantBuy buy : MerchantBuy.BUYS){
-            ItemStack stack = sellSlot.getItem();
-            Item item = stack.getItem();
-            if (item == buy.item().getItem()){
-                PlayerDataUtils.addCredits((ServerPlayer)player, buy.price() * stack.getCount());
-                stack.shrink(stack.getCount());
-                break;
-            }
+    private void purchase(ServerPlayer player, MerchantSales sale) {
+        ItemStack stack = sale.item().copy();
+        boolean pickaxe = stack.is(RPItems.PLANETEER_PICKAXE.get());
+        if (pickaxe && container.hasAnyOf(Set.of(stack.getItem()))) {
+            player.sendSystemMessage(Component.literal("You already have a pickaxe"));
+            return;
         }
-    }
-
-    public String getCredits(ServerPlayer player){
-        return String.valueOf(PlayerDataUtils.getCredits(player));
+        int missing = sale.price() - PlayerDataUtils.getCredits(player);
+        if (missing > 0) {
+            player.sendSystemMessage(Component.literal("You need " + missing + " more Credits"));
+            return;
+        }
+        if (!container.canAddItem(stack)) {
+            player.sendSystemMessage(Component.literal("Your planet inventory is full"));
+            return;
+        }
+        this.container.addItem(stack);
+        PlayerDataUtils.subCredits(player, sale.price());
+        if (pickaxe) {
+            player.sendSystemMessage(Component.literal("Don't Lose this one u BOZO"));
+        }
     }
 }

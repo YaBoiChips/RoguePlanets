@@ -1,60 +1,112 @@
 package yaboichips.rogue_planets.common.items.augments;
 
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.Nullable;
-import yaboichips.rogue_planets.common.containers.PlanetArmorContainer;
-import yaboichips.rogue_planets.common.containers.PlanetInventoryContainer;
-import yaboichips.rogue_planets.core.RPItems;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Augments live directly in the item's NBT ("Augment" -> {@link AugmentType} name) instead of a
- * capability, so there's exactly one source of truth and no syncing to worry about.
+ * Augments live directly in the item's NBT ("Augments", a list of {@link AugmentType} names) instead
+ * of a capability, so there's exactly one source of truth and no syncing to worry about.
  */
 public class AugmentUtil {
-    private static final String TAG = "Augment";
+    // Resets a piece needs behind it for each slot.
+    private static final int[] RESETS_FOR_SLOT = {0, 3, 6};
+
+    private static final String TAG = "Augments";
+    // Gear from when a piece could only hold one has its name here instead.
+    private static final String SINGLE_TAG = "Augment";
 
     private AugmentUtil() {
     }
 
-    public static boolean hasAugment(ItemStack stack) {
-        return !stack.isEmpty() && stack.hasTag() && stack.getTag().contains(TAG);
+    /**
+     * How many augments a piece can hold. A slot no ability could fill doesn't count, so the helmet
+     * stops at two.
+     */
+    public static int slotCount(AugmentTarget target, int resets) {
+        int slots = 0;
+        for (int needed : RESETS_FOR_SLOT) {
+            if (resets >= needed) slots++;
+        }
+        int abilities = 0;
+        for (AugmentType type : AugmentType.values()) {
+            if (type.isValidFor(target)) abilities++;
+        }
+        return Math.min(slots, abilities);
     }
 
-    @Nullable
-    public static AugmentType getAugment(ItemStack stack) {
-        if (!hasAugment(stack)) return null;
-        try {
-            return AugmentType.valueOf(stack.getTag().getString(TAG));
-        } catch (IllegalArgumentException e) {
-            return null;
+    /** The abilities installed on an item, in the order they went in. */
+    public static List<AugmentType> getAugments(ItemStack stack) {
+        List<AugmentType> augments = new ArrayList<>();
+        if (stack.isEmpty() || !stack.hasTag()) return augments;
+
+        addByName(augments, stack.getTag().getString(SINGLE_TAG));
+        ListTag names = stack.getTag().getList(TAG, Tag.TAG_STRING);
+        for (int i = 0; i < names.size(); i++) {
+            addByName(augments, names.getString(i));
+        }
+        return augments;
+    }
+
+    private static void addByName(List<AugmentType> augments, String name) {
+        for (AugmentType type : AugmentType.values()) {
+            if (type.name().equals(name) && !augments.contains(type)) augments.add(type);
         }
     }
 
-    public static void setAugment(ItemStack stack, AugmentType type) {
-        stack.getOrCreateTag().putString(TAG, type.name());
+    public static boolean hasAugment(ItemStack stack, AugmentType type) {
+        return getAugments(stack).contains(type);
     }
 
-    public static void clearAugment(ItemStack stack) {
+    /** How many worn pieces are stretching the O2 supply. */
+    public static int extraTanks(LivingEntity wearer) {
+        int tanks = 0;
+        if (hasAugment(wearer.getItemBySlot(EquipmentSlot.HEAD), AugmentType.EXTRA_TANK)) tanks++;
+        if (hasAugment(wearer.getItemBySlot(EquipmentSlot.CHEST), AugmentType.EXTRA_TANK)) tanks++;
+        return tanks;
+    }
+
+    public static void addAugment(ItemStack stack, AugmentType type) {
+        List<AugmentType> augments = getAugments(stack);
+        if (augments.contains(type)) return;
+        augments.add(type);
+
+        ListTag names = new ListTag();
+        augments.forEach(augment -> names.add(StringTag.valueOf(augment.name())));
+        stack.getOrCreateTag().put(TAG, names);
+        stack.getTag().remove(SINGLE_TAG);
+    }
+
+    /** Strips every augment off an item and says how many there were. */
+    public static int clearAugments(ItemStack stack) {
+        int count = getAugments(stack).size();
         if (stack.hasTag()) {
             stack.getTag().remove(TAG);
+            stack.getTag().remove(SINGLE_TAG);
         }
+        return count;
     }
 
     /**
-     * Resolves the live item for a given target: the pickaxe is searched for in the planet
-     * inventory, armor pieces are read straight out of their fixed armor-container slot. The
-     * returned stack is the actual reference stored in the container, not a copy.
+     * The live stack in storage for a given target, or empty. Looks through both containers by item,
+     * so it doesn't matter which slot a piece ended up in. Not a copy.
      */
-    public static ItemStack getTargetItem(AugmentTarget target, PlanetArmorContainer armor, PlanetInventoryContainer inventory) {
-        if (target == AugmentTarget.PICKAXE) {
-            for (int i = 0; i < inventory.getContainerSize(); i++) {
-                ItemStack stack = inventory.getItem(i);
-                if (stack.is(RPItems.PLANETEER_PICKAXE.get())) {
+    public static ItemStack getTargetItem(AugmentTarget target, Container armor, Container inventory) {
+        for (Container storage : new Container[]{armor, inventory}) {
+            for (int i = 0; i < storage.getContainerSize(); i++) {
+                ItemStack stack = storage.getItem(i);
+                if (target.matches(stack)) {
                     return stack;
                 }
             }
-            return ItemStack.EMPTY;
         }
-        return armor.getItem(target.getArmorContainerSlot());
+        return ItemStack.EMPTY;
     }
 }

@@ -1,11 +1,14 @@
 package yaboichips.rogue_planets.common.items.augments;
 
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import yaboichips.rogue_planets.common.items.ExplorerSuit;
+import yaboichips.rogue_planets.core.RPItems;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The item slot an augment can be installed into. Ordinal 0-3 matches the slot
- * index used by {@link yaboichips.rogue_planets.common.containers.PlanetArmorContainer}.
+ * The item slot an augment can be installed into. Ordinals 0-3 are the suit pieces,
+ * head to feet.
  */
 public enum AugmentTarget {
     HELMET(EquipmentSlot.HEAD, "Helmet"),
@@ -31,7 +34,11 @@ public enum AugmentTarget {
         return label;
     }
 
-    public int getArmorContainerSlot() {
-        return ordinal();
+    /** Whether this stack is the planet gear this target refers to. */
+    public boolean matches(ItemStack stack) {
+        if (equipmentSlot == null) {
+            return stack.is(RPItems.PLANETEER_PICKAXE.get());
+        }
+        return stack.getItem() instanceof ExplorerSuit suit && suit.getEquipmentSlot() == equipmentSlot;
     }
 }

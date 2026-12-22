@@ -119,9 +119,6 @@ public class PartyData extends SavedData {
         public void setLeaderInDimension(boolean inDimension) {
             this.leaderInDimension = inDimension;
         }
-        public void toggleLeaderInDimension() {
-            this.leaderInDimension = !this.leaderInDimension;
-        }
 
         public CompoundTag toNbt() {
             CompoundTag tag = new CompoundTag();

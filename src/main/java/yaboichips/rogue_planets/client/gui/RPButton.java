@@ -12,33 +12,20 @@ import java.util.function.Supplier;
 
 /**
  * Every button in every Rogue Planets GUI goes through here: a flat, fully code-drawn face
- * (no vanilla widgets texture) that can show an item icon, a text label, or both. Pass an
- * icon wherever the button maps onto a concrete item so the player sees it, with hover text
- * explaining what pressing it does.
+ * (no vanilla widgets texture) with a text label and, where it maps onto a concrete item, that
+ * item's icon so the player sees it.
  */
 public class RPButton extends Button {
     @Nullable
     private final Supplier<ItemStack> icon;
 
-    private RPButton(int x, int y, int width, int height, Component message, @Nullable Supplier<ItemStack> icon, OnPress onPress) {
+    protected RPButton(int x, int y, int width, int height, Component message, @Nullable Supplier<ItemStack> icon, OnPress onPress) {
         super(x, y, width, height, message, onPress, DEFAULT_NARRATION);
         this.icon = icon;
     }
 
     public static RPButton text(int x, int y, int width, int height, Component label, OnPress onPress) {
         return new RPButton(x, y, width, height, label, null, onPress);
-    }
-
-    public static RPButton icon(int x, int y, int size, Supplier<ItemStack> icon, Component tooltip, OnPress onPress) {
-        RPButton button = new RPButton(x, y, size, size, Component.empty(), icon, onPress);
-        button.setTooltip(Tooltip.create(tooltip));
-        return button;
-    }
-
-    public static RPButton iconWithLabel(int x, int y, int width, int height, Supplier<ItemStack> icon, Component label, Component tooltip, OnPress onPress) {
-        RPButton button = new RPButton(x, y, width, height, label, icon, onPress);
-        button.setTooltip(Tooltip.create(tooltip));
-        return button;
     }
 
     public RPButton withTooltip(Component tooltip) {
@@ -71,11 +58,6 @@ public class RPButton extends Button {
             int textX = iconX + 20;
             int textY = y + (height - 8) / 2;
             guiGraphics.drawString(Minecraft.getInstance().font, getMessage(), textX, textY, active ? 0xFFFFFF : 0xA0A0A0, false);
-        } else if (hasIcon) {
-            int iconX = x + (width - 16) / 2;
-            int iconY = y + (height - 16) / 2;
-            guiGraphics.renderItem(stack, iconX, iconY);
-            guiGraphics.renderItemDecorations(Minecraft.getInstance().font, stack, iconX, iconY);
         } else if (hasText) {
             int textColor = active ? 0xFFFFFF : 0xA0A0A0;
             guiGraphics.drawCenteredString(Minecraft.getInstance().font, getMessage(), x + width / 2, y + (height - 8) / 2, textColor);

@@ -26,6 +26,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -39,18 +40,33 @@ import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache
 import software.bernie.geckolib.core.animation.AnimatableManager;
 import software.bernie.geckolib.util.GeckoLibUtil;
 import yaboichips.rogue_planets.RoguePlanets;
+import yaboichips.rogue_planets.capabilties.player.PlayerData;
 import yaboichips.rogue_planets.capabilties.player.PlayerDataUtils;
+import yaboichips.rogue_planets.common.containers.PlanetArmorContainer;
 import yaboichips.rogue_planets.common.containers.PlanetInventoryContainer;
-import yaboichips.rogue_planets.common.containers.SaveableSimpleContainer;
+import yaboichips.rogue_planets.common.entities.goober.GooberTrips;
+import yaboichips.rogue_planets.common.items.ExplorerSuit;
 import yaboichips.rogue_planets.common.items.LevelableItem;
+import yaboichips.rogue_planets.common.items.PlanetGear;
+import yaboichips.rogue_planets.common.items.augments.AugmentTarget;
+import yaboichips.rogue_planets.common.items.augments.AugmentUtil;
 import yaboichips.rogue_planets.common.nbt.parties.PartyData;
 import yaboichips.rogue_planets.common.world.DimensionSeeds;
 import yaboichips.rogue_planets.core.RPEntities;
 
 import static yaboichips.rogue_planets.RoguePlanets.MODID;
+import net.minecraft.sounds.SoundSource;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
 
 
 public class CanonEntity extends Entity implements GeoEntity {
+    private static final int LAUNCH_TICKS = 60;
+    // When each player's current launch finishes.
+    private static final Map<UUID, Long> LAUNCH_ENDS = new HashMap<>();
+
     private final AnimatableInstanceCache animatableInstanceCache = GeckoLibUtil.createInstanceCache(this);
 
     public CanonEntity(EntityType<? extends Entity> p_21368_, Level p_21369_) {
@@ -86,42 +102,68 @@ public class CanonEntity extends Entity implements GeoEntity {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
-        if (player instanceof ServerPlayer serverPlayer && !level().isClientSide()) {
-            PartyData partyData = PartyData.get(serverPlayer.serverLevel());
-            if (PlayerDataUtils.getIsInitiated(serverPlayer)) {
-                if (partyData.isInParty(serverPlayer.getUUID())) {
-                    if (partyData.isLeader(serverPlayer.getUUID())) {
-                        partyData.getParty(serverPlayer.getUUID()).setLeaderInDimension(true);
-                        scheduleLaunch(player);
-                        return InteractionResult.SUCCESS;
-                    } else if (partyData.getParty(serverPlayer.getUUID()).isLeaderInDimension()) {
-                        scheduleLaunch(player);
-                        return InteractionResult.SUCCESS;
-                    } else {
-                        player.sendSystemMessage(Component.literal("Party Leader must enter first"));
-                        return InteractionResult.FAIL;
-                    }
-                } else {
+        // Handled on the client too, or it sends a second click for the off hand.
+        if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.SUCCESS;
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        // Clicking again during a launch would queue a second one, which would fire them straight back.
+        if (isLaunching(serverPlayer)) return InteractionResult.SUCCESS;
+
+        PartyData partyData = PartyData.get(serverPlayer.serverLevel());
+        if (PlayerDataUtils.getIsInitiated(serverPlayer)) {
+            if (partyData.isInParty(serverPlayer.getUUID())) {
+                if (partyData.isLeader(serverPlayer.getUUID())) {
+                    partyData.getParty(serverPlayer.getUUID()).setLeaderInDimension(true);
                     scheduleLaunch(player);
                     return InteractionResult.SUCCESS;
+                } else if (partyData.getParty(serverPlayer.getUUID()).isLeaderInDimension()
+                        && getLeaderOnPlanet(serverPlayer, partyData) != null) {
+                    scheduleLaunch(player);
+                    return InteractionResult.SUCCESS;
+                } else {
+                    player.sendSystemMessage(Component.literal("Party Leader must enter first"));
+                    return InteractionResult.FAIL;
                 }
             } else {
-                player.sendSystemMessage(Component.literal("Talk to the CEO First"));
-                return InteractionResult.FAIL;
+                scheduleLaunch(player);
+                return InteractionResult.SUCCESS;
             }
         } else {
+            player.sendSystemMessage(Component.literal("Talk to the CEO First"));
             return InteractionResult.FAIL;
         }
     }
 
     public void scheduleLaunch(Player player) {
         if (player instanceof ServerPlayer serverPlayer) {
+            LAUNCH_ENDS.put(serverPlayer.getUUID(), RoguePlanets.currentTick + LAUNCH_TICKS);
             serverPlayer.startRiding(this);
-            RoguePlanets.scheduleTask(27, player::stopRiding);
-            RoguePlanets.scheduleTask(30, () -> launchPlayer(serverPlayer, true));
-            RoguePlanets.scheduleTask(45, () -> launchPlayer(serverPlayer, false));
-            RoguePlanets.scheduleTask(60, () -> teleportToLevel(serverPlayer));
+            later(serverPlayer, 27, ServerPlayer::stopRiding);
+            later(serverPlayer, 30, p -> launchPlayer(p, true));
+            later(serverPlayer, 45, p -> launchPlayer(p, false));
+            later(serverPlayer, LAUNCH_TICKS, this::teleportToLevel);
         }
+    }
+
+    /** For a player logging out. Left sat in the canon, they'd take it with them and come back in it. */
+    public static void forgetLaunch(Player player) {
+        LAUNCH_ENDS.remove(player.getUUID());
+        if (player.getVehicle() instanceof CanonEntity) {
+            player.stopRiding();
+        }
+    }
+
+    private static boolean isLaunching(ServerPlayer player) {
+        return LAUNCH_ENDS.getOrDefault(player.getUUID(), 0L) >= RoguePlanets.currentTick;
+    }
+
+    // Runs a step of a launch, unless the player has since died, logged out or left the dimension.
+    private static void later(ServerPlayer player, int delay, Consumer<ServerPlayer> step) {
+        ResourceKey<Level> from = player.level().dimension();
+        RoguePlanets.scheduleTask(delay, () -> {
+            if (player.isAlive() && player.level().dimension() == from) {
+                step.accept(player);
+            }
+        });
     }
 
     public void launchPlayer(ServerPlayer serverPlayer, boolean playSound) {
@@ -129,7 +171,8 @@ public class CanonEntity extends Entity implements GeoEntity {
         serverPlayer.connection.send(new ClientboundSetEntityMotionPacket(serverPlayer.getId(), launchVelocity)); // Send packet to sync with client
         serverPlayer.setDeltaMovement(launchVelocity); // Launch player upwards
         if (playSound) {
-            serverPlayer.playSound(SoundEvents.GENERIC_EXPLODE);
+            // With no player to leave out, the one being launched hears it too.
+            serverPlayer.level().playSound(null, serverPlayer.blockPosition(), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.0F, 1.0F);
         }
     }
 
@@ -137,31 +180,35 @@ public class CanonEntity extends Entity implements GeoEntity {
         PartyData partyData = PartyData.get(serverPlayer.serverLevel());
         if (serverPlayer.level().dimension() == Level.OVERWORLD) {
             if (partyData.isInParty(serverPlayer.getUUID()) && !partyData.isLeader(serverPlayer.getUUID())) {
-                PlayerDataUtils.setO2(serverPlayer, 19000);
-                serverPlayer.teleportTo(this.getServer().getPlayerList().getPlayer(partyData.getParty(serverPlayer.getUUID()).leader).serverLevel(), serverPlayer.getX(), 145, serverPlayer.getZ(), 0, 0);
+                ServerPlayer leader = getLeaderOnPlanet(serverPlayer, partyData);
+                if (leader == null) {
+                    // The leader left while this player was still in the air.
+                    serverPlayer.sendSystemMessage(Component.literal("Party Leader must enter first"));
+                    serverPlayer.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 420));
+                    return;
+                }
+                PlayerDataUtils.setO2(serverPlayer, PlayerData.MAX_O2);
+                serverPlayer.teleportTo(leader.serverLevel(), serverPlayer.getX(), 145, serverPlayer.getZ(), 0, 0);
                 serverPlayer.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 120));
-                loadPlanetInventory(serverPlayer, PlayerDataUtils.getPlanetContainer(serverPlayer));
+                swapToPlanetInventory(serverPlayer);
+                GooberTrips.arrive(serverPlayer, 120);
             } else {
                 ResourceKey<Level> dimensionKey = ResourceKey.create(Registries.DIMENSION,
                         ResourceLocation.fromNamespaceAndPath(MODID, serverPlayer.getStringUUID() + "planet" + serverPlayer.level().random.nextInt()));
-                // Registered before creation: ServerLevelMixin reads this the moment the level's
-                // ChunkMap is built, so each new planet generates its own terrain instead of
-                // reusing the overworld's seed.
                 DimensionSeeds.set(dimensionKey, serverPlayer.level().random.nextLong());
                 ServerLevel world = InfiniverseAPI.get().getOrCreateLevel(serverPlayer.server, dimensionKey, () -> getWorldSettings(serverPlayer.serverLevel()));
-                PlayerDataUtils.setSavedInventory(serverPlayer, new SaveableSimpleContainer(serverPlayer.getInventory()));
-                loadPlanetInventory(serverPlayer, PlayerDataUtils.getPlanetContainer(serverPlayer));
-                PlayerDataUtils.setO2(serverPlayer, 19000);
+                swapToPlanetInventory(serverPlayer);
+                PlayerDataUtils.setO2(serverPlayer, PlayerData.MAX_O2);
                 serverPlayer.teleportTo(world, serverPlayer.getX(), 145, serverPlayer.getZ(), 0, 0);
                 serverPlayer.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 140));
                 createCanon(world, serverPlayer.blockPosition().getX(), serverPlayer.blockPosition().getZ(), serverPlayer);
+                GooberTrips.arrive(serverPlayer, 140);
             }
         } else {
             serverPlayer.teleportTo(serverPlayer.getServer().getLevel(Level.OVERWORLD), serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(), 0, 0);
-            PlayerDataUtils.setPlanetContainer(serverPlayer, new PlanetInventoryContainer(serverPlayer.getInventory()));
-            loadOverworldInventory(serverPlayer, PlayerDataUtils.getSavedInventory(serverPlayer));
+            PlayerDataUtils.restoreInventory(serverPlayer);
             serverPlayer.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 420));
-            RoguePlanets.scheduleTask(419, () -> checkToAddSlowFalling(serverPlayer));
+            later(serverPlayer, 419, this::checkToAddSlowFalling);
         }
     }
 
@@ -189,7 +236,6 @@ public class CanonEntity extends Entity implements GeoEntity {
         level.addFreshEntity(canon);
 
         player.getInventory().items.replaceAll(stack -> stack.is(Items.COMPASS) ? ItemStack.EMPTY : stack);
-        player.getInventory().offhand.replaceAll(stack -> stack.is(Items.COMPASS) ? ItemStack.EMPTY : stack);
 
         ItemStack compass = new ItemStack(Items.COMPASS);
         CompoundTag nbt = compass.getOrCreateTag();
@@ -204,6 +250,17 @@ public class CanonEntity extends Entity implements GeoEntity {
         if (!player.getInventory().add(compass)) {
             player.drop(compass, false);
         }
+    }
+
+    private static boolean isPlanet(String dimension) {
+        return dimension.startsWith(MODID + ":") && dimension.contains("planet");
+    }
+
+    /** The player's party leader, if they are online and on a planet. */
+    private static ServerPlayer getLeaderOnPlanet(ServerPlayer player, PartyData partyData) {
+        ServerPlayer leader = player.server.getPlayerList().getPlayer(partyData.getParty(player.getUUID()).leader);
+        if (leader == null || !isPlanet(leader.level().dimension().location().toString())) return null;
+        return leader;
     }
 
     public void checkToAddSlowFalling(ServerPlayer player) {
@@ -230,20 +287,58 @@ public class CanonEntity extends Entity implements GeoEntity {
         return new LevelStem(typeHolder, newChunkGenerator);
     }
 
-    private void loadPlanetInventory(ServerPlayer player, PlanetInventoryContainer cap) {
-        for (int i = 0; i < cap.getItems().size(); i++) {
-            ItemStack item = cap.getItems().get(i).copy();
-            if (item.getItem() instanceof LevelableItem) {
-                item.setDamageValue(-item.getMaxDamage());
+    // Loading the planet loadout overwrites the whole inventory, so the two always go together.
+    private void swapToPlanetInventory(ServerPlayer player) {
+        storeWornGear(player);
+        PlayerDataUtils.stashInventory(player);
+        loadPlanetInventory(player);
+    }
+
+    // Older versions could leave suit pieces on the player's body; those belong in storage.
+    private void storeWornGear(ServerPlayer player) {
+        PlanetArmorContainer armor = PlayerDataUtils.getArmorContainer(player);
+        PlanetInventoryContainer planet = PlayerDataUtils.getPlanetContainer(player);
+        for (AugmentTarget target : AugmentTarget.values()) {
+            if (target.getEquipmentSlot() == null) continue;
+            ItemStack worn = player.getItemBySlot(target.getEquipmentSlot());
+            if (target.matches(worn) && AugmentUtil.getTargetItem(target, armor, planet).isEmpty()) {
+                armor.addItem(worn.copy());
+                player.setItemSlot(target.getEquipmentSlot(), ItemStack.EMPTY);
             }
-            player.getInventory().setItem(i, item);
         }
     }
 
-    private void loadOverworldInventory(ServerPlayer player, SaveableSimpleContainer cap) {
-        for (int i = 0; i < cap.getContainerSize(); i++) {
-            player.getInventory().load(cap.createTag());
+    // Supplies leave storage with the player and are gone when the trip ends. Gear is only copied,
+    // so it comes through the trip whatever happens down there.
+    private void loadPlanetInventory(ServerPlayer player) {
+        PlanetInventoryContainer planet = PlayerDataUtils.getPlanetContainer(player);
+        PlanetArmorContainer armor = PlayerDataUtils.getArmorContainer(player);
+        Inventory inventory = player.getInventory();
+        inventory.clearContent();
+
+        for (AugmentTarget target : AugmentTarget.values()) {
+            if (target.getEquipmentSlot() == null) continue;
+            ItemStack piece = AugmentUtil.getTargetItem(target, armor, planet);
+            if (!piece.isEmpty()) {
+                player.setItemSlot(target.getEquipmentSlot(), repaired(piece));
+            }
         }
+        for (int i = 0; i < planet.getContainerSize(); i++) {
+            ItemStack item = planet.getItem(i);
+            if (item.isEmpty() || item.getItem() instanceof ExplorerSuit) continue;
+            inventory.setItem(i, repaired(item));
+            if (!PlanetGear.isGear(item)) {
+                planet.setItem(i, ItemStack.EMPTY);
+            }
+        }
+    }
+
+    private static ItemStack repaired(ItemStack stored) {
+        ItemStack item = stored.copy();
+        if (item.getItem() instanceof LevelableItem) {
+            item.setDamageValue(0);
+        }
+        return item;
     }
 
     @Override

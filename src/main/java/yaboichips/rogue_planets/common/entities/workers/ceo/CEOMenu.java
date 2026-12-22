@@ -4,145 +4,128 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
-import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.items.ItemHandlerHelper;
+import org.jetbrains.annotations.Nullable;
 import yaboichips.rogue_planets.capabilties.player.PlayerDataUtils;
 import yaboichips.rogue_planets.common.containers.PlanetArmorContainer;
 import yaboichips.rogue_planets.common.containers.PlanetInventoryContainer;
 import yaboichips.rogue_planets.common.items.LevelableItem;
-import yaboichips.rogue_planets.common.items.augments.AugmentType;
+import yaboichips.rogue_planets.common.items.augments.AugmentTarget;
 import yaboichips.rogue_planets.common.items.augments.AugmentUtil;
 import yaboichips.rogue_planets.core.RPItems;
 import yaboichips.rogue_planets.core.RPMenus;
 
+import java.util.ArrayList;
 import java.util.List;
 
+/** No slots: just whether the player has earned their lay off, and the button to take it. */
 public class CEOMenu extends AbstractContainerMenu {
-    private Container container;
+    public static final int LAY_OFF_BUTTON = 0;
+    private static final int LAY_OFF_LEVEL = 20;
 
-    public Player player;
-    private final SimpleContainer levelSlot = new SimpleContainer(1);
+    // Null on the client, which only hears about eligibility through the data slot.
+    @Nullable
+    private final Container inventory;
+    @Nullable
+    private final Container armor;
+    private final DataSlot eligible;
 
-    public CEOMenu(int id, Inventory playerInventory, Container container, Container armor) {
+    public CEOMenu(int id, Inventory playerInventory, @Nullable Container inventory, @Nullable Container armor) {
         super(RPMenus.CEO_MENU.get(), id);
-        checkContainerSize(container, 36);
-        checkContainerSize(levelSlot, 1);
-        checkContainerSize(armor, 4);
-        this.container = container;
-        this.player = playerInventory.player;
-
-        this.addSlot(new Slot(levelSlot, 0, 120, 42));
-
-        int slotID = 0;
-
-        for (int i = 0; i < 9; i++) {
-            this.addSlot(new Slot(container, slotID, 48 + i * 18, 222));
-            slotID++;
-        }
-        for (int i = 0; i < 3; i++) {
-            for (int j = 0; j < 9; j++) {
-                this.addSlot(new Slot(container, slotID, 48 + j * 18, 164 + i * 18));
-                slotID++;
+        this.inventory = inventory;
+        this.armor = armor;
+        this.eligible = addDataSlot(inventory == null ? DataSlot.standalone() : new DataSlot() {
+            @Override
+            public int get() {
+                return maxedGear().isEmpty() ? 0 : 1;
             }
-        }
-        for (int i = 0; i < 4; i++) {
-            this.addSlot(new Slot(armor, i, 48 + i * 18, 141));
-        }
+
+            @Override
+            public void set(int value) {
+            }
+        });
     }
 
-    public CEOMenu(int i, Inventory inventory, FriendlyByteBuf friendlyByteBuf) {
-        this(i, inventory, new SimpleContainer(36), new SimpleContainer(4));
+    public CEOMenu(int id, Inventory inventory, FriendlyByteBuf buf) {
+        this(id, inventory, (Container) null, null);
+    }
+
+    public boolean canLayOff() {
+        return eligible.get() != 0;
+    }
+
+    // The pieces that have been levelled far enough to count towards a lay off.
+    private List<AugmentTarget> maxedGear() {
+        List<AugmentTarget> maxed = new ArrayList<>();
+        for (AugmentTarget target : AugmentTarget.values()) {
+            ItemStack stack = AugmentUtil.getTargetItem(target, armor, inventory);
+            if (stack.getItem() instanceof LevelableItem levelable && levelable.getLevel(stack) >= LAY_OFF_LEVEL) {
+                maxed.add(target);
+            }
+        }
+        return maxed;
     }
 
     @Override
-    public void removed(Player p_38940_) {
-        if (container instanceof SimpleContainer simpleContainer) {
-            simpleContainer.addItem(levelSlot.getItem(0));
-        }
-        super.removed(p_38940_);
+    public boolean clickMenuButton(Player clicker, int id) {
+        if (id != LAY_OFF_BUTTON || inventory == null || !(clicker instanceof ServerPlayer serverPlayer)) return false;
+        layOff(serverPlayer);
+        return true;
     }
-    @Override
-    public ItemStack quickMoveStack(Player player, int index) {
-        ItemStack itemstack = ItemStack.EMPTY;
-        Slot slot = this.slots.get(index);
-        if (slot.hasItem()) {
-            ItemStack itemstack1 = slot.getItem();
-            itemstack = itemstack1.copy();
-            if (index < 36) {
-                if (!this.moveItemStackTo(itemstack1, 36, this.slots.size(), true)) {
-                    return ItemStack.EMPTY;
-                }
-            } else if (!this.moveItemStackTo(itemstack1, 0, 36, false)) {
-                return ItemStack.EMPTY;
-            }
-            if (itemstack1.isEmpty()) {
-                slot.setByPlayer(ItemStack.EMPTY);
-            } else {
-                slot.setChanged();
-            }
-        }
-        return itemstack;
-    }
-    @Override
-    public boolean stillValid(Player player) {
-        return container.stillValid(player);
-    }
-    public void layOff() {
-        if (player.level().isClientSide()) return;
-        ItemStack stack = levelSlot.getItem(0);
-        if (stack.isEmpty() || !(stack.getItem() instanceof LevelableItem levelable)) return;
 
-        if (levelable.getLevel(stack) != 20) {
-            player.sendSystemMessage(Component.literal("You haven't worked long enough for the lay off, come back to me with a Level 20 Item"));
+    private void layOff(ServerPlayer serverPlayer) {
+        List<AugmentTarget> maxed = maxedGear();
+        if (maxed.isEmpty()) {
+            serverPlayer.sendSystemMessage(Component.literal("You haven't worked long enough for the lay off, come back to me with a Level 20 Item"));
             return;
         }
-
-        ServerPlayer serverPlayer = (ServerPlayer) player;
         PlayerDataUtils.setInitiated(serverPlayer, false);
+        maxed.forEach(target -> PlayerDataUtils.addGearReset(serverPlayer, target));
 
-        int recovered = dropAugments(serverPlayer);
-        if (recovered > 0) {
-            player.sendSystemMessage(Component.literal("If you worked longer we would have had to pay you benefits. Here's your " + recovered + " augment(s) back as severance."));
-        } else {
-            player.sendSystemMessage(Component.literal("If you worked longer we would have had to pay you benefits."));
-        }
+        // The gear is about to be replaced, so whatever is installed on it comes back.
+        int recovered = recoverFromStorage(serverPlayer)
+                + stripAugments(serverPlayer.getInventory().items)
+                + stripAugments(serverPlayer.getInventory().armor)
+                + stripAugments(serverPlayer.getInventory().offhand);
+        giveAugments(serverPlayer, recovered + 1);
+
+        String severance = recovered > 0 ? ", and your " + recovered + " back as severance." : ".";
+        serverPlayer.sendSystemMessage(Component.literal("If you worked longer we would have had to pay you benefits. Here's an Augment for your trouble" + severance));
     }
 
-    /**
-     * Strips any augments off every item the player could be carrying them on and drops the
-     * matching augment item at their feet, wherever that item currently is (Augmentor storage,
-     * real inventory, or actually worn).
-     */
-    private int dropAugments(ServerPlayer player) {
+    /** Strips every augment off the gear in storage and says how many there were. */
+    private static int recoverFromStorage(ServerPlayer player) {
         int recovered = 0;
 
         PlanetArmorContainer planetArmor = PlayerDataUtils.getArmorContainer(player);
-        if (planetArmor != null) recovered += dropAugmentsFrom(player, planetArmor.getItems());
+        if (planetArmor != null) recovered += stripAugments(planetArmor.getItems());
 
         PlanetInventoryContainer planetInventory = PlayerDataUtils.getPlanetContainer(player);
-        if (planetInventory != null) recovered += dropAugmentsFrom(player, planetInventory.getItems());
-
-        recovered += dropAugmentsFrom(player, player.getInventory().items);
-        recovered += dropAugmentsFrom(player, player.getInventory().armor);
-        recovered += dropAugmentsFrom(player, player.getInventory().offhand);
+        if (planetInventory != null) recovered += stripAugments(planetInventory.getItems());
 
         return recovered;
     }
 
-    private int dropAugmentsFrom(ServerPlayer player, List<ItemStack> items) {
-        int recovered = 0;
-        for (ItemStack stack : items) {
-            AugmentType type = AugmentUtil.getAugment(stack);
-            if (type == null) continue;
-            AugmentUtil.clearAugment(stack);
-            player.drop(RPItems.getAugmentItemStack(type), false);
-            recovered++;
-        }
-        return recovered;
+    private static int stripAugments(List<ItemStack> items) {
+        return items.stream().mapToInt(AugmentUtil::clearAugments).sum();
+    }
+
+    private static void giveAugments(ServerPlayer player, int count) {
+        ItemHandlerHelper.giveItemToPlayer(player, new ItemStack(RPItems.AUGMENT.get(), count));
+    }
+
+    @Override
+    public ItemStack quickMoveStack(Player player, int index) {
+        return ItemStack.EMPTY;
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return true;
     }
 }

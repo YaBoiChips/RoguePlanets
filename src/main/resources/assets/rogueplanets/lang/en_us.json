@@ -23,18 +23,7 @@
   "item.rogueplanets.jerky": "Jerky",
   "item.rogueplanets.ammo": "Magazine",
 
-  "item.rogueplanets.augment_lower_gravity": "Lower Gravity Augment",
-  "item.rogueplanets.augment_step_up": "Step Up Augment",
-  "item.rogueplanets.augment_double_jump": "Double Jump Augment",
-  "item.rogueplanets.augment_extra_tank": "Extra Tank Augment",
-  "item.rogueplanets.augment_night_vision": "Night Vision Augment",
-  "item.rogueplanets.augment_pockets": "Pockets Augment",
-  "item.rogueplanets.augment_thorns": "Thorns Augment",
-  "item.rogueplanets.augment_speed": "Speed Augment",
-  "item.rogueplanets.augment_auto_feed": "Auto Feed Augment",
-  "item.rogueplanets.augment_berserk_mining": "Berserk Mining Augment",
-  "item.rogueplanets.augment_wall_jump": "Wall Jump Augment",
-  "item.rogueplanets.augment_vein_mining": "Vein Mining Augment",
+  "item.rogueplanets.augment": "Augment",
 
   "key.categories.rogueplanets": "Rogue Planets",
   "key.rogueplanets.open_pockets": "Open Pockets",
@@ -73,5 +62,8 @@
   "block.rogueplanets.onyx_ore": "Onyx Ore",
   "block.rogueplanets.pyrite_ore": "Pyrite Ore",
   "block.rogueplanets.thallium_ore": "Thallium Ore",
-  "block.rogueplanets.quartzine_ore": "Quartzine Ore"
+  "block.rogueplanets.quartzine_ore": "Quartzine Ore",
+
+  "entity.rogueplanets.goober": "Goober",
+  "entity.rogueplanets.mechanic": "Mechanic"
 }

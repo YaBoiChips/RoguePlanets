@@ -5,7 +5,6 @@
   "compatibilityLevel": "JAVA_8",
   "refmap": "rogueplanets.refmap.json",
   "mixins": [
-    "ServerPlayerMixin",
     "ServerLevelMixin"
   ],
   "client": [

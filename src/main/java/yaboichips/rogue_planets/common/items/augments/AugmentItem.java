@@ -11,24 +11,18 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * The physical crystal/chip representing a single {@link AugmentType}. Consumed at the
- * Augmentor when installed onto an augmentable item.
+ * A blank augment. The Augmentor decides which {@link AugmentType} it becomes when it installs
+ * one onto a piece of gear.
  */
 public class AugmentItem extends Item {
-    private final AugmentType type;
 
-    public AugmentItem(AugmentType type) {
+    public AugmentItem() {
         super(new Properties());
-        this.type = type;
-    }
-
-    public AugmentType getType() {
-        return type;
     }
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> components, TooltipFlag flag) {
-        components.add(Component.literal(type.getDescription()).withStyle(ChatFormatting.GRAY));
+        components.add(Component.literal("Choose its ability at the Augmentor").withStyle(ChatFormatting.GRAY));
         super.appendHoverText(stack, level, components, flag);
     }
 }

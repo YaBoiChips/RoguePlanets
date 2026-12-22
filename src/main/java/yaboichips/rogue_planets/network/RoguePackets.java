@@ -20,14 +20,6 @@ public class RoguePackets {
     public static void registerPackets() {
         int packetId = 0;
 
-        // Register the LevelUpItemPacket
-        CHANNEL.registerMessage(
-                packetId++,
-                LevelUpItemPacket.class,
-                LevelUpItemPacket::encode,
-                LevelUpItemPacket::decode,
-                LevelUpItemPacket::handle
-        );
         CHANNEL.registerMessage(
                 packetId++,
                 OpenPlaneteerGUIPacket.class,
@@ -44,27 +36,6 @@ public class RoguePackets {
         );
         CHANNEL.registerMessage(
                 packetId++,
-                BuyItemPacket.class,
-                BuyItemPacket::encode,
-                BuyItemPacket::decode,
-                BuyItemPacket::handle
-        );
-        CHANNEL.registerMessage(
-                packetId++,
-                ApplyAugmentPacket.class,
-                ApplyAugmentPacket::encode,
-                ApplyAugmentPacket::decode,
-                ApplyAugmentPacket::handle
-        );
-        CHANNEL.registerMessage(
-                packetId++,
-                SelectAugmentTargetPacket.class,
-                SelectAugmentTargetPacket::encode,
-                SelectAugmentTargetPacket::decode,
-                SelectAugmentTargetPacket::handle
-        );
-        CHANNEL.registerMessage(
-                packetId++,
                 DoubleJumpPacket.class,
                 DoubleJumpPacket::encode,
                 DoubleJumpPacket::decode,
@@ -77,35 +48,8 @@ public class RoguePackets {
                 OpenPocketsPacket::decode,
                 OpenPocketsPacket::handle
         );
-        CHANNEL.registerMessage(
-                packetId++,
-                RideCanonPacket.class,
-                RideCanonPacket::encode,
-                RideCanonPacket::decode,
-                RideCanonPacket::handle
-        );
-        CHANNEL.registerMessage(
-                packetId++,
-                LayOffPacket.class,
-                LayOffPacket::encode,
-                LayOffPacket::decode,
-                LayOffPacket::handle
-        );
-        CHANNEL.registerMessage(
-                packetId++,
-                SellItemPacket.class,
-                SellItemPacket::encode,
-                SellItemPacket::decode,
-                SellItemPacket::handle
-        );
     }
     public static <MSG> void sendToPlayer(MSG message, ServerPlayer player) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), message);
-    }
-    public static <MSG> void sendToServer(MSG message) {
-        CHANNEL.sendToServer(message);
-    }
-    public static <MSG> void sendToAll(MSG packet) {
-        CHANNEL.send(PacketDistributor.ALL.noArg(), packet);
     }
 }

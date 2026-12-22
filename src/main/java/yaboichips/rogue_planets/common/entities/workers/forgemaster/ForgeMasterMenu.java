@@ -4,110 +4,59 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import yaboichips.rogue_planets.capabilties.player.PlayerDataUtils;
+import yaboichips.rogue_planets.common.entities.workers.GearMenu;
 import yaboichips.rogue_planets.common.items.LevelableItem;
+import yaboichips.rogue_planets.common.items.augments.AugmentTarget;
 import yaboichips.rogue_planets.core.RPMenus;
 
-public class ForgeMasterMenu extends AbstractContainerMenu {
+/** One button per piece of gear; pressing it buys that piece's next level. */
+public class ForgeMasterMenu extends GearMenu {
+    public static final int MAX_LEVEL = 20;
+    public static final int ROWS_X = 5;
+    public static final int ROWS_Y = 20;
+    public static final int ROW_HEIGHT = 22;
+    public static final int ROW_SPACING = 24;
 
-    private Container container;
+    public ForgeMasterMenu(int id, Inventory playerInventory, Container inventory, Container armor) {
+        this(id, playerInventory, gearIn(inventory, armor));
+    }
 
-    public Player player;
-
-    private final SimpleContainer levelSlot = new SimpleContainer(1);
-
-    public ForgeMasterMenu(int id, Inventory playerInventory, Container container, Container armor) {
-        super(RPMenus.FORGE_MASTER_MENU.get(), id);
-        checkContainerSize(container, 36);
-        checkContainerSize(levelSlot, 1);
-        checkContainerSize(armor, 4);
-        this.container = container;
-        this.player = playerInventory.player;
-
-        this.addSlot(new Slot(levelSlot, 0, 120, 42));
-
-        int slotID = 0;
-
-        for (int i = 0; i < 9; i++) {
-            this.addSlot(new Slot(container, slotID, 48 + i * 18, 222));
-            slotID++;
-        }
-        for (int i = 0; i < 3; i++) {
-            for (int j = 0; j < 9; j++) {
-                this.addSlot(new Slot(container, slotID, 48 + j * 18, 164 + i * 18));
-                slotID++;
-            }
-        }
-        for (int i = 0; i < 4; i++) {
-            this.addSlot(new Slot(armor, i, 48 + i * 18, 141));
+    private ForgeMasterMenu(int id, Inventory playerInventory, Container gear) {
+        super(RPMenus.FORGE_MASTER_MENU.get(), id, playerInventory);
+        for (AugmentTarget target : AugmentTarget.values()) {
+            addGearSlot(gear, target, ROWS_X + 3, ROWS_Y + target.ordinal() * ROW_SPACING + 3, () -> true);
         }
     }
 
-    public ForgeMasterMenu(int i, Inventory inventory, FriendlyByteBuf friendlyByteBuf) {
-        this(i, inventory, new SimpleContainer(36), new SimpleContainer(4));
+    public ForgeMasterMenu(int id, Inventory inventory, FriendlyByteBuf buf) {
+        this(id, inventory, emptyGear());
     }
 
-
+    /** Levels up the piece whose {@link AugmentTarget} ordinal is {@code id}. */
     @Override
-    public void removed(Player p_38940_) {
-        if (container instanceof SimpleContainer simpleContainer) {
-            simpleContainer.addItem(levelSlot.getItem(0));
-        }
-        super.removed(p_38940_);
-    }
+    public boolean clickMenuButton(Player clicker, int id) {
+        if (!(clicker instanceof ServerPlayer serverPlayer) || id < 0 || id >= AugmentTarget.values().length) return false;
+        ItemStack stack = getGear(AugmentTarget.values()[id]);
+        if (!(stack.getItem() instanceof LevelableItem levelable)) return false;
 
-    @Override
-    public ItemStack quickMoveStack(Player player, int index) {
-        ItemStack itemstack = ItemStack.EMPTY;
-        Slot slot = this.slots.get(index);
-        if (slot.hasItem()) {
-            ItemStack itemstack1 = slot.getItem();
-            itemstack = itemstack1.copy();
-            if (index < 36) {
-                if (!this.moveItemStackTo(itemstack1, 36, this.slots.size(), true)) {
-                    return ItemStack.EMPTY;
-                }
-            } else if (!this.moveItemStackTo(itemstack1, 0, 36, false)) {
-                return ItemStack.EMPTY;
-            }
-            if (itemstack1.isEmpty()) {
-                slot.setByPlayer(ItemStack.EMPTY);
-            } else {
-                slot.setChanged();
-            }
+        if (levelable.getLevel(stack) >= MAX_LEVEL) {
+            serverPlayer.sendSystemMessage(Component.literal("Item is Max Level"));
+            return false;
         }
-        return itemstack;
-    }
-
-    @Override
-    public boolean stillValid(Player player) {
-        return container.stillValid(player);
-    }
-
-    public void levelUpItem() {
-        if (!player.level().isClientSide()) {
-            ItemStack stack = levelSlot.getItem(0);
-            if (!stack.isEmpty() && stack.getItem() instanceof LevelableItem) {
-                if (((LevelableItem) stack.getItem()).getLevel(stack) < 20) {
-                    if (PlayerDataUtils.getCredits((ServerPlayer) player) >= stack.getTag().getInt("LevelCost")) {
-                        ((LevelableItem) stack.getItem()).levelUp(stack);
-                        stack.setDamageValue(-stack.getMaxDamage());
-                        PlayerDataUtils.subCredits((ServerPlayer) player, stack.getTag().getInt("LevelCost"));
-                        ((LevelableItem) stack.getItem()).setLevelUpCost(stack, 50 * ((LevelableItem) stack.getItem()).getLevel(stack));
-                    } else {
-                        player.sendSystemMessage(Component.literal("You need " + (stack.getTag().getInt("LevelCost") - PlayerDataUtils.getCredits((ServerPlayer) player) + " more Credits")));
-                    }
-                } else {
-                    player.sendSystemMessage(Component.literal("Item is Max Level"));
-                }
-            }
+        int cost = levelable.getLevelUpCost(stack);
+        int missing = cost - PlayerDataUtils.getCredits(serverPlayer);
+        if (missing > 0) {
+            serverPlayer.sendSystemMessage(Component.literal("You need " + missing + " more Credits"));
+            return false;
         }
+        levelable.levelUp(stack);
+        stack.setDamageValue(0);
+        PlayerDataUtils.subCredits(serverPlayer, cost);
+        levelable.setLevelUpCost(stack, 50 * levelable.getLevel(stack));
+        return true;
     }
 }

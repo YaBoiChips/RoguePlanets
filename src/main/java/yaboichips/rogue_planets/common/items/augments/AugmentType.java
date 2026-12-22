@@ -44,10 +44,6 @@ public enum AugmentType {
         return description;
     }
 
-    public Set<AugmentTarget> getValidTargets() {
-        return validTargets;
-    }
-
     public boolean isValidFor(AugmentTarget target) {
         return validTargets.contains(target);
     }
