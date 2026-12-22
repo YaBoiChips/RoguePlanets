@@ -1,0 +1,90 @@
+{
+	"format_version": "1.12.0",
+	"minecraft:geometry": [
+		{
+			"description": {
+				"identifier": "geometry.unknown",
+				"texture_width": 32,
+				"texture_height": 32,
+				"visible_bounds_width": 2,
+				"visible_bounds_height": 1.5,
+				"visible_bounds_offset": [0, 0.25, 0]
+			},
+			"bones": [
+				{
+					"name": "Goober",
+					"pivot": [0, 0, 0]
+				},
+				{
+					"name": "Body",
+					"parent": "Goober",
+					"pivot": [0, 4, 0]
+				},
+				{
+					"name": "Top",
+					"parent": "Body",
+					"pivot": [0, 6, 3],
+					"cubes": [
+						{"origin": [-1, 4, -3], "size": [2, 2, 1], "uv": [24, 0]},
+						{"origin": [-3, 6, -3], "size": [6, 2, 6], "uv": [0, 8]}
+					]
+				},
+				{
+					"name": "Bottom",
+					"parent": "Body",
+					"pivot": [2, 0, -2],
+					"cubes": [
+						{"origin": [-3, 2, -3], "size": [6, 2, 6], "uv": [0, 0]},
+						{"origin": [1, 4, -3], "size": [2, 2, 6], "uv": [0, 16]},
+						{"origin": [-3, 4, -3], "size": [2, 2, 6], "uv": [16, 16]},
+						{"origin": [-1, 4, -2], "size": [2, 2, 5], "uv": [0, 24]}
+					]
+				},
+				{
+					"name": "Arms",
+					"parent": "Body",
+					"pivot": [2, 0, -2]
+				},
+				{
+					"name": "ArmL",
+					"parent": "Arms",
+					"pivot": [3, 5, 0.5],
+					"rotation": [0, 0, -2.5],
+					"cubes": [
+						{"origin": [3, 3, 0], "size": [1, 2, 1], "uv": [24, 9]}
+					]
+				},
+				{
+					"name": "ArmR",
+					"parent": "Arms",
+					"pivot": [-3, 5, 0.5],
+					"rotation": [0, 0, 2.5],
+					"cubes": [
+						{"origin": [-4, 3, 0], "size": [1, 2, 1], "uv": [24, 12]}
+					]
+				},
+				{
+					"name": "Legs",
+					"parent": "Goober",
+					"pivot": [2, 0, -2]
+				},
+				{
+					"name": "LegL",
+					"parent": "Legs",
+					"pivot": [1.34672, 2, 0.2706],
+					"cubes": [
+						{"origin": [1, 0, 0], "size": [1, 2, 1], "pivot": [2, 0, 0], "rotation": [0, -22.5, 0], "uv": [24, 3]}
+					]
+				},
+				{
+					"name": "LegR",
+					"parent": "Legs",
+					"pivot": [-1.2706, 2, 0.65328],
+					"cubes": [
+						{"origin": [-1.7706, 0, 0.15328], "size": [1, 2, 1], "pivot": [-1.2706, 2, 0.65328], "rotation": [0, 22.5, 0], "uv": [24, 6]}
+					]
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,12 @@
+{
+  "type": "rogueplanets:cave_structure",
+  "config": {
+    "templates": [
+      "rogueplanets:large_house1"
+    ],
+    "ground_inset": 0,
+    "air_above_origin": 12,
+    "clear_east": 12,
+    "clear_south": 7
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "type": "rogueplanets:cave_structure",
+  "config": {
+    "templates": [
+      "rogueplanets:camp_large1"
+    ],
+    "ground_inset": 3,
+    "air_above_origin": 12,
+    "clear_east": 13,
+    "clear_south": 15
+  }
+}

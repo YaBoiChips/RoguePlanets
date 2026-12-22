@@ -1,0 +1,16 @@
+{
+  "type": "rogueplanets:cave_structure",
+  "config": {
+    "templates": [
+      "rogueplanets:small_camp/small_camp1",
+      "rogueplanets:small_camp/small_camp2",
+      "rogueplanets:small_camp/small_camp3",
+      "rogueplanets:small_camp/small_camp4",
+      "rogueplanets:small_camp/small_camp5"
+    ],
+    "ground_inset": 4,
+    "air_above_origin": 6,
+    "clear_east": 5,
+    "clear_south": 5
+  }
+}
