@@ -39,7 +39,9 @@ import yaboichips.rogue_planets.common.entities.monsters.GenericMonster;
 import yaboichips.rogue_planets.common.entities.workers.HumanMob;
 import yaboichips.rogue_planets.common.items.augments.AugmentUtil;
 import yaboichips.rogue_planets.common.world.DimensionSeeds;
+import yaboichips.rogue_planets.common.world.NearSpawnPlacement;
 import yaboichips.rogue_planets.core.RPEntities;
+import yaboichips.rogue_planets.core.world.RPStructures;
 import yaboichips.rogue_planets.network.RoguePackets;
 
 import java.util.ArrayList;
@@ -81,6 +83,7 @@ public class RoguePlanets {
         MENUS.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
         FEATURES.register(modEventBus);
+        RPStructures.PLACEMENTS.register(modEventBus);
         modEventBus.addListener(this::onCommonSetup);
         modEventBus.addListener(this::registerCapabilities);
         modEventBus.addListener(this::entityAttributes);
@@ -259,6 +262,7 @@ public class RoguePlanets {
     public void onLevelLoad(LevelEvent.Load event) {
         if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD) {
             DimensionSeeds.load(level);
+            NearSpawnPlacement.prepare(level);
         }
     }
 

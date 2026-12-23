@@ -6,9 +6,8 @@
     }
   ],
   "placement": {
-    "salt": 1642136474,
-    "spacing": 20,
-    "separation": 6,
-    "type": "minecraft:random_spread"
+    "type": "rogueplanets:near_spawn",
+    "max_distance": 128,
+    "salt": 1642136474
   }
 }

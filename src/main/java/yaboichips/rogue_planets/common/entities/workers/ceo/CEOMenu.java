@@ -26,7 +26,7 @@ import java.util.List;
 /** No slots: just whether the player has earned their lay off, and the button to take it. */
 public class CEOMenu extends AbstractContainerMenu {
     public static final int LAY_OFF_BUTTON = 0;
-    private static final int LAY_OFF_LEVEL = 20;
+    public static final int LAY_OFF_LEVEL = 20;
 
     // Null on the client, which only hears about eligibility through the data slot.
     @Nullable

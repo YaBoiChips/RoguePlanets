@@ -11,6 +11,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.items.ItemHandlerHelper;
 import yaboichips.rogue_planets.capabilties.player.PlayerDataUtils;
 import yaboichips.rogue_planets.common.containers.PlanetArmorContainer;
 import yaboichips.rogue_planets.common.containers.PlanetInventoryContainer;
@@ -37,12 +38,22 @@ public class CEO extends HumanMob {
                 PlayerDataUtils.setInitiated(player, true);
                 defaultItems().forEach(item -> PlayerDataUtils.getPlanetContainer(player).addItem(item));
                 armor().forEach(item -> PlayerDataUtils.getArmorContainer(player).addItem(item));
+                giveManual(player);
             } else {
                 player.openMenu(new SimpleMenuProvider((id, playerInv, container) -> new CEOMenu(id, playerInv, PlayerDataUtils.getPlanetContainer(player), PlayerDataUtils.getArmorContainer(player)), Component.literal("CEO")));
             }
         }
         // Marked as handled on both sides, or the click goes on to use whatever is in the player's hands.
         return InteractionResult.sidedSuccess(p.level().isClientSide);
+    }
+
+    // Unlike the kit this goes straight into their own inventory, to be read before the first launch.
+    // Anyone being rehired who still has theirs doesn't get a second.
+    private static void giveManual(ServerPlayer player) {
+        ItemStack manual = RPItems.PLANETEER_MANUEL.get().getDefaultInstance();
+        if (!player.getInventory().contains(manual)) {
+            ItemHandlerHelper.giveItemToPlayer(player, manual);
+        }
     }
 
     private List<ItemStack> defaultItems() {

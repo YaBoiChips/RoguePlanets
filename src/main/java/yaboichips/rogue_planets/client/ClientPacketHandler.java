@@ -15,7 +15,7 @@ public class ClientPacketHandler {
         Player player = mc.player;
         if (player != null) {
             // Open the GUI
-            mc.setScreen(new PlaneteerInfoScreen(packet.credits));
+            mc.setScreen(new PlaneteerInfoScreen(packet.credits, packet.gooberName));
         }
     }
 }

@@ -48,6 +48,13 @@ public class RoguePackets {
                 OpenPocketsPacket::decode,
                 OpenPocketsPacket::handle
         );
+        CHANNEL.registerMessage(
+                packetId++,
+                RenameGooberPacket.class,
+                RenameGooberPacket::encode,
+                RenameGooberPacket::decode,
+                RenameGooberPacket::handle
+        );
     }
     public static <MSG> void sendToPlayer(MSG message, ServerPlayer player) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), message);

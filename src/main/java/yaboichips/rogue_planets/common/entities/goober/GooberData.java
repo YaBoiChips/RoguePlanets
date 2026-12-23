@@ -1,5 +1,6 @@
 package yaboichips.rogue_planets.common.entities.goober;
 
+import net.minecraft.SharedConstants;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -17,6 +18,7 @@ public class GooberData {
     public static final int BASE_SLOTS = 5;
     public static final int SLOTS_PER_UPGRADE = 5;
     public static final int MAX_SLOTS = 40;
+    public static final int MAX_NAME_LENGTH = 32;
 
     private final SaveableSimpleContainer inventory = new SaveableSimpleContainer(MAX_SLOTS);
     private final int[] levels = new int[GooberUpgrade.values().length];
@@ -26,6 +28,31 @@ public class GooberData {
     private boolean onTrip;
     @Nullable
     private UUID activeGoober;
+    // Empty until the player picks one in the Planeteer Manual.
+    private String name = "";
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = cleanName(name);
+    }
+
+    /** What their Goober is called in the world, falling back on whose it is. */
+    public String getDisplayName(String ownerName) {
+        return name.isEmpty() ? defaultName(ownerName) : name;
+    }
+
+    public static String defaultName(String ownerName) {
+        return ownerName + "'s Goober";
+    }
+
+    /** Drops formatting codes and other characters that can't be typed, and keeps it short. */
+    public static String cleanName(String name) {
+        String clean = SharedConstants.filterText(name).strip();
+        return clean.length() <= MAX_NAME_LENGTH ? clean : clean.substring(0, MAX_NAME_LENGTH).strip();
+    }
 
     public SaveableSimpleContainer getInventory() {
         return inventory;
@@ -90,6 +117,7 @@ public class GooberData {
         tag.put("Upgrades", upgrades);
         tag.put("TripSnapshot", tripSnapshot.copy());
         tag.putBoolean("OnTrip", onTrip);
+        tag.putString("Name", name);
         if (activeGoober != null) {
             tag.putUUID("ActiveGoober", activeGoober);
         }
@@ -104,6 +132,7 @@ public class GooberData {
         }
         tripSnapshot = tag.getList("TripSnapshot", Tag.TAG_COMPOUND).copy();
         onTrip = tag.getBoolean("OnTrip");
+        name = tag.getString("Name");
         activeGoober = tag.hasUUID("ActiveGoober") ? tag.getUUID("ActiveGoober") : null;
     }
 }

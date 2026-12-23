@@ -30,7 +30,7 @@ public class GooberTrips {
         goober.moveTo(player.getX() + GooberEntity.DROP_OFFSET_X, player.getY(), player.getZ(), player.getYRot(), 0.0F);
         goober.setOwnerUUID(player.getUUID());
         goober.setTame(true);
-        goober.setCustomName(Component.literal(player.getGameProfile().getName() + "'s Goober"));
+        goober.setCustomName(Component.literal(data.getDisplayName(player.getGameProfile().getName())));
         goober.setCustomNameVisible(true);
         goober.dropWithOwner(slowFallTicks);
         data.startTrip(goober.getUUID());

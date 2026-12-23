@@ -41,6 +41,6 @@ public class Mechanic extends HumanMob {
     @Override
     public ResourceLocation getTextureLocation() {
         // Borrowing the CEO's look until the Mechanic gets its own.
-        return ResourceLocation.fromNamespaceAndPath(MODID, "textures/entity/ceo.png");
+        return ResourceLocation.fromNamespaceAndPath(MODID, "textures/entity/mechanic.png");
     }
 }
