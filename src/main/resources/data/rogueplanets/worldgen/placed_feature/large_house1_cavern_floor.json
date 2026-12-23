@@ -1,0 +1,21 @@
+{
+  "feature": "rogueplanets:large_house1",
+  "placement": [
+    {
+      "type": "minecraft:rarity_filter",
+      "chance": 10
+    },
+    {
+      "type": "minecraft:in_square"
+    },
+    {
+      "type": "minecraft:height_range",
+      "height": {
+        "absolute": -43
+      }
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

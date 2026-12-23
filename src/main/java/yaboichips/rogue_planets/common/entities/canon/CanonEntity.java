@@ -34,6 +34,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.dimension.LevelStem;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
@@ -188,7 +190,8 @@ public class CanonEntity extends Entity implements GeoEntity {
                     return;
                 }
                 PlayerDataUtils.setO2(serverPlayer, PlayerData.MAX_O2);
-                serverPlayer.teleportTo(leader.serverLevel(), serverPlayer.getX(), 145, serverPlayer.getZ(), 0, 0);
+                BlockPos landing = findLandingSpot(leader.serverLevel(), serverPlayer.getBlockX(), serverPlayer.getBlockZ());
+                serverPlayer.teleportTo(leader.serverLevel(), landing.getX() + 0.5, 145, landing.getZ() + 0.5, 0, 0);
                 serverPlayer.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 120));
                 swapToPlanetInventory(serverPlayer);
                 GooberTrips.arrive(serverPlayer, 120);
@@ -199,9 +202,10 @@ public class CanonEntity extends Entity implements GeoEntity {
                 ServerLevel world = InfiniverseAPI.get().getOrCreateLevel(serverPlayer.server, dimensionKey, () -> getWorldSettings(serverPlayer.serverLevel()));
                 swapToPlanetInventory(serverPlayer);
                 PlayerDataUtils.setO2(serverPlayer, PlayerData.MAX_O2);
-                serverPlayer.teleportTo(world, serverPlayer.getX(), 145, serverPlayer.getZ(), 0, 0);
+                BlockPos landing = findLandingSpot(world, serverPlayer.getBlockX(), serverPlayer.getBlockZ());
+                serverPlayer.teleportTo(world, landing.getX() + 0.5, 145, landing.getZ() + 0.5, 0, 0);
                 serverPlayer.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 140));
-                createCanon(world, serverPlayer.blockPosition().getX(), serverPlayer.blockPosition().getZ(), serverPlayer);
+                createCanon(world, landing.getX(), landing.getZ(), serverPlayer);
                 GooberTrips.arrive(serverPlayer, 140);
             }
         } else {
@@ -210,6 +214,37 @@ public class CanonEntity extends Entity implements GeoEntity {
             serverPlayer.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 420));
             later(serverPlayer, 419, this::checkToAddSlowFalling);
         }
+    }
+
+    /**
+     * The nearest place to these coordinates with its ground still whole; only x and z of the result matter.
+     * Caves open onto planets all over, so someone could otherwise arrive over a crack with a long way under it.
+     */
+    public static BlockPos findLandingSpot(ServerLevel level, int x, int z) {
+        for (int ring = 0; ring <= 12; ring++) {
+            for (int dx = -ring; dx <= ring; dx++) {
+                for (int dz = -ring; dz <= ring; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
+                    BlockPos spot = new BlockPos(x + dx * 8, 0, z + dz * 8);
+                    if (isUncarved(level, spot.getX(), spot.getZ())) return spot;
+                }
+            }
+        }
+        return new BlockPos(x, 0, z);
+    }
+
+    // Whether the canon's 3x3 platform here would be level with the terrain as it was before any caves.
+    private static boolean isUncarved(ServerLevel level, int x, int z) {
+        ChunkGenerator generator = level.getChunkSource().getGenerator();
+        RandomState randomState = level.getChunkSource().randomState();
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                int expected = generator.getBaseHeight(x + dx, z + dz, Heightmap.Types.WORLD_SURFACE_WG, level, randomState);
+                level.getChunk((x + dx) >> 4, (z + dz) >> 4);
+                if (level.getHeight(Heightmap.Types.MOTION_BLOCKING, x + dx, z + dz) < expected - 2) return false;
+            }
+        }
+        return true;
     }
 
     public static void createCanon(ServerLevel level, int x, int z, ServerPlayer player) {
@@ -308,7 +343,7 @@ public class CanonEntity extends Entity implements GeoEntity {
         }
     }
 
-    // Supplies leave storage with the player and are gone when the trip ends. Gear is only copied,
+    // Supplies leave storage with the player, and unused ones are put back on the way home. Gear is only copied,
     // so it comes through the trip whatever happens down there.
     private void loadPlanetInventory(ServerPlayer player) {
         PlanetInventoryContainer planet = PlayerDataUtils.getPlanetContainer(player);

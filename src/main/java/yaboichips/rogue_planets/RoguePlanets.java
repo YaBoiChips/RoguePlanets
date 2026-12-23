@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.ComposterBlock;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.common.capabilities.RegisterCapabilitiesEvent;
@@ -40,7 +41,9 @@ import yaboichips.rogue_planets.common.entities.workers.HumanMob;
 import yaboichips.rogue_planets.common.items.augments.AugmentUtil;
 import yaboichips.rogue_planets.common.world.DimensionSeeds;
 import yaboichips.rogue_planets.common.world.NearSpawnPlacement;
+import yaboichips.rogue_planets.core.RPBlocks;
 import yaboichips.rogue_planets.core.RPEntities;
+import yaboichips.rogue_planets.core.world.RPCarvers;
 import yaboichips.rogue_planets.core.world.RPStructures;
 import yaboichips.rogue_planets.network.RoguePackets;
 
@@ -83,6 +86,7 @@ public class RoguePlanets {
         MENUS.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
         FEATURES.register(modEventBus);
+        RPCarvers.CARVERS.register(modEventBus);
         RPStructures.PLACEMENTS.register(modEventBus);
         modEventBus.addListener(this::onCommonSetup);
         modEventBus.addListener(this::registerCapabilities);
@@ -92,6 +96,8 @@ public class RoguePlanets {
 
     public void onCommonSetup(FMLCommonSetupEvent event) {
         RoguePackets.registerPackets();
+        // As compostable as weeping vines. The map isn't thread safe, hence the queue.
+        event.enqueueWork(() -> ComposterBlock.COMPOSTABLES.put(RPBlocks.VOID_VINES.get().asItem(), 0.5F));
     }
 
     public void registerCapabilities(RegisterCapabilitiesEvent event) {

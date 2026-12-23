@@ -11,10 +11,7 @@
   },
   "carvers": {
     "air": [
-      "rogueplanets:voidstone_cave",
-      "rogueplanets:voidstone_cave_entrance",
-      "minecraft:cave",
-      "minecraft:cave_extra_underground"
+      "rogueplanets:void_cavern"
     ]
   },
   "features": [
@@ -36,7 +33,11 @@
       "rogueplanets:small_camp",
       "rogueplanets:camp_large1",
       "rogueplanets:small_house1",
-      "rogueplanets:large_house1"
+      "rogueplanets:large_house1",
+      "rogueplanets:small_camp_cavern_floor",
+      "rogueplanets:camp_large1_cavern_floor",
+      "rogueplanets:small_house1_cavern_floor",
+      "rogueplanets:large_house1_cavern_floor"
     ]
   ],
   "spawners": {},

@@ -52,6 +52,11 @@ public record MerchantSales(ItemStack item, int price, Category category) {
         return sale;
     }
 
+    /** Whether the shop stocks this item. */
+    public static boolean sells(ItemStack stack) {
+        return SALES.stream().anyMatch(sale -> stack.is(sale.item().getItem()));
+    }
+
     /** What favorites are saved as, so reordering the list above doesn't shuffle them. */
     public String id() {
         return String.valueOf(ForgeRegistries.ITEMS.getKey(item.getItem()));

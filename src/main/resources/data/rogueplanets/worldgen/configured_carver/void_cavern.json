@@ -1,0 +1,54 @@
+{
+  "type": "rogueplanets:void_cavern",
+  "config": {
+    "probability": 1.0,
+    "y": {
+      "absolute": 0
+    },
+    "yScale": 1.0,
+    "lava_level": {
+      "absolute": -64
+    },
+    "replaceable": "#minecraft:stone_ore_replaceables",
+    "cavern": {
+      "floor_y": -44,
+      "top_y": 180,
+      "cell_size": 128,
+      "hall_radius": {
+        "min": 46,
+        "max": 64
+      },
+      "hall_height": {
+        "min": 54,
+        "max": 80
+      },
+      "pillars_per_hall": {
+        "min": 3,
+        "max": 5
+      },
+      "sideways_pillars_per_hall": {
+        "min": 5,
+        "max": 8
+      },
+      "aquifers_per_hall": {
+        "min": 1,
+        "max": 3
+      },
+      "cracks_per_hall": {
+        "min": 1,
+        "max": 2
+      },
+      "cave_entrances_per_hall": {
+        "min": 2,
+        "max": 3
+      },
+      "vine_chance": 0.1,
+      "floor_unevenness": 3,
+      "small_cave_bottom_y": -62,
+      "small_caves_per_hall": {
+        "min": 4,
+        "max": 6
+      }
+    }
+  }
+}

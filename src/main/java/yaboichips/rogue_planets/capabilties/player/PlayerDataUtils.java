@@ -1,7 +1,10 @@
 package yaboichips.rogue_planets.capabilties.player;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.items.ItemHandlerHelper;
 import yaboichips.rogue_planets.capabilties.RogueCapabilities;
 import yaboichips.rogue_planets.network.RoguePackets;
 import yaboichips.rogue_planets.network.SendPlayerDataPacket;
@@ -9,9 +12,16 @@ import yaboichips.rogue_planets.common.containers.PlanetArmorContainer;
 import yaboichips.rogue_planets.common.containers.PlanetInventoryContainer;
 import yaboichips.rogue_planets.common.containers.SaveableSimpleContainer;
 import yaboichips.rogue_planets.common.entities.goober.GooberData;
+import yaboichips.rogue_planets.common.entities.workers.merchant.MerchantSales;
+import yaboichips.rogue_planets.common.items.ExplorerSuit;
+import yaboichips.rogue_planets.common.items.PlanetGear;
 import yaboichips.rogue_planets.common.items.augments.AugmentTarget;
+import yaboichips.rogue_planets.common.items.augments.PocketsContainer;
+import yaboichips.rogue_planets.common.items.augments.PocketsMenu;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 public class PlayerDataUtils {
@@ -102,7 +112,10 @@ public class PlayerDataUtils {
         });
     }
 
-    /** Puts the overworld inventory back. Whatever the player carried on the planet is gone. */
+    /**
+     * Puts the overworld inventory back. Of what the player carried on the planet, whatever the Merchant sells
+     * goes back into company storage for the next trip, and the rest is gone.
+     */
     public static void restoreInventory(ServerPlayer player) {
         player.getCapability(RogueCapabilities.PLAYER_DATA).ifPresent(cap -> {
             if (!cap.isInventoryStashed()) return;
@@ -110,12 +123,32 @@ public class PlayerDataUtils {
             Inventory inventory = player.getInventory();
             // If armor and off-hand were never put aside, leave what the player is wearing alone.
             int slots = cap.isEquipmentStashed() ? inventory.getContainerSize() : inventory.items.size();
+            List<ItemStack> noRoom = new ArrayList<>();
             for (int i = 0; i < slots; i++) {
+                returnSupplies(cap.getPlanetContainer(), inventory.getItem(i), noRoom);
                 inventory.setItem(i, saved.getItem(i).copy());
             }
             cap.setInventoryStashed(false);
             cap.setEquipmentStashed(false);
+            // Only once their own things are back, so that these can't be overwritten by them.
+            noRoom.forEach(stack -> ItemHandlerHelper.giveItemToPlayer(player, stack));
         });
+    }
+
+    // Moves a stack into storage if the Merchant sells it, and likewise anything stowed in a suit's pockets.
+    private static void returnSupplies(SimpleContainer storage, ItemStack stack, List<ItemStack> noRoom) {
+        if (stack.getItem() instanceof ExplorerSuit) {
+            PocketsContainer pockets = new PocketsContainer(stack, PocketsMenu.SIZE);
+            for (int i = 0; i < pockets.getContainerSize(); i++) {
+                returnSupplies(storage, pockets.getItem(i), noRoom);
+            }
+        }
+        // The pickaxe is on sale too, but what was carried is only a copy of the one still in storage.
+        if (stack.isEmpty() || PlanetGear.isGear(stack) || !MerchantSales.sells(stack)) return;
+        ItemStack remainder = storage.addItem(stack);
+        if (!remainder.isEmpty()) {
+            noRoom.add(remainder);
+        }
     }
 
     public static boolean hasStashedInventory(ServerPlayer player) {

@@ -20,7 +20,14 @@
 
   "block.rogueplanets.rope": "Rope",
   "block.rogueplanets.space_torch": "Space Torch",
+  "block.rogueplanets.void_vines": "Void Vines",
+  "block.rogueplanets.void_vines_plant": "Void Vines Plant",
+  "item.rogueplanets.powdered_nutrient": "Powdered Nutrient",
+  "item.rogueplanets.dried_fruit": "Dried Fruit",
+  "item.rogueplanets.granola": "Granola",
   "item.rogueplanets.jerky": "Jerky",
+  "item.rogueplanets.goobers_delight": "Goober's Delight",
+  "item.rogueplanets.portaplatform": "Port-a-Platform",
   "item.rogueplanets.ammo": "Magazine",
 
   "item.rogueplanets.augment": "Augment",
@@ -40,6 +47,12 @@
   "item.rogueplanets.electryte": "Electryte",
   "item.rogueplanets.chlorosynth": "Chlorosynth",
   "item.rogueplanets.azurium": "Azurium",
+
+  "block.rogueplanets.voidstone": "Voidstone",
+  "block.rogueplanets.mossy_voidstone": "Mossy Voidstone",
+  "block.rogueplanets.cobbled_voidstone": "Cobbled Voidstone",
+  "block.rogueplanets.voidstone_spike_middle": "Voidstone Spike",
+  "block.rogueplanets.voidstone_spike_top": "Voidstone Spike Tip",
 
   "block.rogueplanets.azurium_block": "Azurium Block",
   "block.rogueplanets.pyrolith_block": "Pyrolith Block",
@@ -67,5 +80,15 @@
   "block.rogueplanets.quartzine_ore": "Quartzine Ore",
 
   "entity.rogueplanets.goober": "Goober",
-  "entity.rogueplanets.mechanic": "Mechanic"
+  "entity.rogueplanets.ceo": "CEO",
+  "entity.rogueplanets.merchant": "Merchant",
+  "entity.rogueplanets.forge_master": "Forge Master",
+  "entity.rogueplanets.augmentor": "Augmentor",
+  "entity.rogueplanets.mechanic": "Mechanic",
+
+  "entity.rogueplanets.cyclops": "Cyclops",
+  "entity.rogueplanets.alien": "Alien",
+
+  "entity.rogueplanets.canon": "Cannon",
+  "entity.rogueplanets.portaplatform": "Port-a-Platform"
 }

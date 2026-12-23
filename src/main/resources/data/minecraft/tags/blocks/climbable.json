@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
-    "rogueplanets:rope"
+    "rogueplanets:rope",
+    "rogueplanets:void_vines",
+    "rogueplanets:void_vines_plant"
   ]
 }

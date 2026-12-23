@@ -13,6 +13,8 @@ import net.minecraftforge.registries.RegistryObject;
 import yaboichips.rogue_planets.common.blocks.RopeBlock;
 import yaboichips.rogue_planets.common.blocks.SpikeMiddle;
 import yaboichips.rogue_planets.common.blocks.SpikeTop;
+import yaboichips.rogue_planets.common.blocks.VoidVinesBlock;
+import yaboichips.rogue_planets.common.blocks.VoidVinesPlantBlock;
 import yaboichips.rogue_planets.common.items.SpaceTorch;
 
 import java.util.function.Supplier;
@@ -39,6 +41,10 @@ public class RPBlocks {
     public static final RegistryObject<Block> VOIDSTONE_SPIKE_MIDDLE = registerBlock("voidstone_spike_middle", RPBlocks::createStoneSpikeM);
     public static final RegistryObject<Block> VOIDSTONE_SPIKE_TOP = registerBlock("voidstone_spike_top", RPBlocks::createStoneSpikeT);
 
+
+    // Copying weeping vines brings their sound, instant breaking, lack of collision and, on the tip, random ticks.
+    public static final RegistryObject<Block> VOID_VINES = registerBlock("void_vines", () -> new VoidVinesBlock(BlockBehaviour.Properties.copy(Blocks.WEEPING_VINES)));
+    public static final RegistryObject<Block> VOID_VINES_PLANT = BLOCKS.register("void_vines_plant", () -> new VoidVinesPlantBlock(BlockBehaviour.Properties.copy(Blocks.WEEPING_VINES_PLANT)));
 
     //ALL DIS GONNA CHANGE BUCKOS!!!!!
 

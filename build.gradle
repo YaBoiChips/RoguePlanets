@@ -118,7 +118,6 @@ repositories {
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     implementation fg.deobf("commoble.infiniverse:${infiniverse_mc_version}:${infiniverse_version}")
-    implementation fg.deobf("curse.maven:profiler-1108365:6032492")
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
     implementation fg.deobf("software.bernie.geckolib:geckolib-forge-${minecraft_version}:${geckolib_version}")
     implementation("com.eliotlash.mclib:mclib:20")
