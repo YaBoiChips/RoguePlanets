@@ -59,6 +59,7 @@ public class CEO extends HumanMob {
     private List<ItemStack> defaultItems() {
         List<ItemStack> items = new ArrayList<>();
         items.add(RPItems.PLANETEER_PICKAXE.get().getDefaultInstance());
+        items.add(RPItems.PLANETEER_SWORD.get().getDefaultInstance());
         ItemStack rope = RPItems.ROPE.get().getDefaultInstance();
         rope.setCount(12);
         items.add(rope);

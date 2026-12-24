@@ -19,14 +19,14 @@ public abstract class AbstractContainerScreenMixin {
     @Shadow
     protected AbstractContainerMenu menu;
 
-    @Inject(method = "Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;hasClickedOutside(DDIII)Z", at = @At("HEAD"), cancellable = true)
+    @Inject(method = {"hasClickedOutside(DDIII)Z", "m_7467_(DDIII)Z"}, at = @At("HEAD"), cancellable = true, remap = false)
     private void blockDropKey(double p_98845_, double p_98846_, int p_98847_, int p_98848_, int p_98849_, CallbackInfoReturnable<Boolean> cir) {
         if (menu instanceof MerchantMenu || menu instanceof ForgeMasterMenu || menu instanceof CEOMenu || menu instanceof AugmentorMenu) {
             cir.setReturnValue(false);
         }
     }
 
-    @Inject(method = "Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;keyPressed(III)Z", at = @At("HEAD"), cancellable = true)
+    @Inject(method = {"keyPressed(III)Z", "m_7933_(III)Z"}, at = @At("HEAD"), cancellable = true, remap = false)
     private void blockDropKey(int keyCode, int p_97766_, int p_97767_, CallbackInfoReturnable<Boolean> cir) {
         if (keyCode == GLFW.GLFW_KEY_Q) {
             if (menu instanceof MerchantMenu || menu instanceof ForgeMasterMenu || menu instanceof CEOMenu || menu instanceof AugmentorMenu) {

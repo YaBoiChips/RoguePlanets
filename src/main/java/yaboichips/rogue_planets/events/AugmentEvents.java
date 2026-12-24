@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -23,10 +24,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.common.Tags;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -34,6 +37,7 @@ import net.minecraftforge.registries.MissingMappingsEvent;
 import yaboichips.rogue_planets.RoguePlanets;
 import yaboichips.rogue_planets.common.items.augments.AugmentType;
 import yaboichips.rogue_planets.common.items.augments.AugmentUtil;
+import yaboichips.rogue_planets.common.items.tools.PlaneteerSword;
 import yaboichips.rogue_planets.core.RPItems;
 
 import java.util.ArrayDeque;
@@ -45,15 +49,16 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Central home for every augment's gameplay effect. Armor/pickaxe effects are driven off whatever
- * is actually worn/held (vanilla equipment slots), not off the Augmentor's storage containers -
- * the Augmentor is just where you install them.
+ * Central home for every augment's gameplay effect, bar the sword's right click abilities. Effects are
+ * driven off whatever is actually worn/held (vanilla equipment slots), not off the Augmentor's storage
+ * containers - the Augmentor is just where you install them.
  */
 @Mod.EventBusSubscriber(modid = RoguePlanets.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class AugmentEvents {
     private static final int MAX_VEIN_BLOCKS = 32;
     private static final int AUTO_FEED_CHECK_INTERVAL = 20;
     private static final int AUTO_FEED_HUNGER_THRESHOLD = 16; // 20 max, "down 2 bars" = 4 points
+    private static final float VAMPIRE_DAMAGE_PER_HEART = 8; // 4 hearts dealt heal 1
 
     private static final UUID STEP_UP_MODIFIER = UUID.fromString("6a1f0c3e-5a1b-4a55-9d1e-0b9d4f7c2a11");
     private static final UUID GRAVITY_MODIFIER = UUID.fromString("9c4e7b12-3f68-4d0a-8a3b-61d2c5e9b704");
@@ -61,6 +66,8 @@ public class AugmentEvents {
     private static final Map<UUID, Integer> autoFeedTimers = new HashMap<>();
     // Who has spent their second jump and not come down yet.
     private static final Set<UUID> doubleJumped = new HashSet<>();
+    // What each player's vampire sword has dealt towards the next heart.
+    private static final Map<UUID, Float> vampireDamage = new HashMap<>();
 
     /** Each ability used to be its own item; those left in old worlds become blank augments. */
     @SubscribeEvent
@@ -150,6 +157,23 @@ public class AugmentEvents {
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         autoFeedTimers.remove(event.getEntity().getUUID());
         doubleJumped.remove(event.getEntity().getUUID());
+        vampireDamage.remove(event.getEntity().getUUID());
+    }
+
+    // Last, so it goes by the damage that really lands, after armor and anything else.
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onDamageDealt(LivingDamageEvent event) {
+        // Only the sword's own blows: thorns and the like name the player too.
+        if (!event.getSource().is(DamageTypes.PLAYER_ATTACK)) return;
+        if (!(event.getSource().getDirectEntity() instanceof ServerPlayer player)) return;
+        ItemStack sword = player.getMainHandItem();
+        if (!AugmentUtil.hasAugment(sword, AugmentType.VAMPIRE) || PlaneteerSword.isWornOut(sword)) return;
+
+        float dealt = Math.min(event.getAmount(), event.getEntity().getHealth());
+        float total = vampireDamage.getOrDefault(player.getUUID(), 0F) + dealt;
+        int hearts = (int) (total / VAMPIRE_DAMAGE_PER_HEART);
+        if (hearts > 0) player.heal(hearts * 2);
+        vampireDamage.put(player.getUUID(), total - hearts * VAMPIRE_DAMAGE_PER_HEART);
     }
 
     @SubscribeEvent

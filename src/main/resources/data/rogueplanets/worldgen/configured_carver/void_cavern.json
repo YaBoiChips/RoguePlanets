@@ -12,7 +12,7 @@
     "replaceable": "#minecraft:stone_ore_replaceables",
     "cavern": {
       "floor_y": -44,
-      "top_y": 180,
+      "top_y": 40,
       "cell_size": 128,
       "hall_radius": {
         "min": 46,
@@ -39,8 +39,8 @@
         "max": 2
       },
       "cave_entrances_per_hall": {
-        "min": 2,
-        "max": 3
+        "min": 0,
+        "max": 0
       },
       "vine_chance": 0.1,
       "floor_unevenness": 3,
@@ -49,6 +49,48 @@
         "min": 4,
         "max": 6
       }
-    }
+    },
+    "small_cavern": {
+      "floor_y": 52,
+      "top_y": 180,
+      "cell_size": 96,
+      "hall_radius": {
+        "min": 20,
+        "max": 28
+      },
+      "hall_height": {
+        "min": 16,
+        "max": 24
+      },
+      "pillars_per_hall": {
+        "min": 1,
+        "max": 3
+      },
+      "sideways_pillars_per_hall": {
+        "min": 2,
+        "max": 4
+      },
+      "aquifers_per_hall": {
+        "min": 0,
+        "max": 2
+      },
+      "cracks_per_hall": {
+        "min": 0,
+        "max": 1
+      },
+      "cave_entrances_per_hall": {
+        "min": 2,
+        "max": 4
+      },
+      "vine_chance": 0.1,
+      "floor_unevenness": 1,
+      "small_cave_bottom_y": 44,
+      "small_caves_per_hall": {
+        "min": 1,
+        "max": 3
+      },
+      "scale": 0.45
+    },
+    "deep_entrance_chance": 0.3
   }
 }

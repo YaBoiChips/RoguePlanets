@@ -41,6 +41,9 @@ public interface IPlayerData extends INBTSerializable<CompoundTag> {
 
     void addGearReset(AugmentTarget target);
 
+    /** The planets this player has been on and left, alive or not, which they can't go back to. */
+    Set<String> getLeftPlanets();
+
     boolean getIsInitiated();
 
     void setIsInitiated(boolean isInitiated);

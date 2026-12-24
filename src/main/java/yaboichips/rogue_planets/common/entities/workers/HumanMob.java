@@ -34,11 +34,10 @@ public class HumanMob extends Mob {
     public void checkDespawn() {
     }
 
-    // There is one workshop a world, so a worker who died would be gone for good. Only /kill and
-    // creative players get through, for whoever runs the world.
+    // There is one workshop a world, so a worker who died would be gone for good. Only /kill and the
+    // void get through, for whoever runs the world.
     @Override
     public boolean isInvulnerableTo(DamageSource source) {
-        boolean overrides = source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || source.isCreativePlayer();
-        return !overrides || super.isInvulnerableTo(source);
+        return !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || super.isInvulnerableTo(source);
     }
 }

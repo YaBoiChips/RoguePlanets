@@ -1,6 +1,7 @@
 package yaboichips.rogue_planets.common.entities.workers.mechanic;
 
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -10,6 +11,10 @@ import yaboichips.rogue_planets.client.gui.RPButton;
 import yaboichips.rogue_planets.client.gui.RPScreenUtil;
 import yaboichips.rogue_planets.common.entities.goober.GooberData;
 import yaboichips.rogue_planets.common.entities.goober.GooberUpgrade;
+
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.Locale;
 
 /** One column per upgrade path. */
 public class MechanicScreen extends AbstractContainerScreen<MechanicMenu> {
@@ -21,6 +26,8 @@ public class MechanicScreen extends AbstractContainerScreen<MechanicMenu> {
     private static final int BUTTON_Y = 116;
 
     private final RPButton[] buttons = new RPButton[GooberUpgrade.values().length];
+    // The combat level the tooltip was written for.
+    private int tooltipLevel;
 
     public MechanicScreen(MechanicMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -37,6 +44,7 @@ public class MechanicScreen extends AbstractContainerScreen<MechanicMenu> {
                     btn -> this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, upgrade.ordinal()));
             buttons[upgrade.ordinal()] = this.addRenderableWidget(button);
         }
+        tooltipLevel = -1;
         updateButtons();
     }
 
@@ -55,6 +63,24 @@ public class MechanicScreen extends AbstractContainerScreen<MechanicMenu> {
             button.setMessage(Component.literal(soon ? "Soon" : maxed ? "Maxed" : "Upgrade"));
             button.active = !soon && !maxed && ClientPlayerData.getCredits() >= upgrade.getCost(level);
         }
+
+        int combat = menu.getLevel(GooberUpgrade.COMBAT);
+        if (combat != tooltipLevel) {
+            tooltipLevel = combat;
+            buttons[GooberUpgrade.COMBAT.ordinal()].setTooltip(Tooltip.create(Component.literal(combatSummary(combat))));
+        }
+    }
+
+    // What the Goober's bite does now and what the next level would make it.
+    private static String combatSummary(int level) {
+        String now = level > 0 ? "Now: " + bite(level) : "Your Goober can't fight yet";
+        return level < GooberUpgrade.COMBAT.getMaxLevel() ? now + "\nNext: " + bite(level + 1) : now;
+    }
+
+    private static String bite(int level) {
+        DecimalFormat number = new DecimalFormat("0.#", DecimalFormatSymbols.getInstance(Locale.ROOT));
+        return number.format(GooberData.attackDamage(level)) + " damage every "
+                + number.format(GooberData.attackTicks(level) / 20.0) + "s";
     }
 
     private static int columnX(GooberUpgrade upgrade) {

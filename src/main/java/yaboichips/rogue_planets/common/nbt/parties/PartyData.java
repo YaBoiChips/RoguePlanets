@@ -14,6 +14,8 @@ public class PartyData extends SavedData {
 
     private final Map<UUID, Party> playerPartyMap = new HashMap<>();
     private final Map<UUID, Party> parties = new HashMap<>();
+    // Leaders still waiting for an answer, by who they asked. Not saved, so a restart clears them.
+    private final Map<UUID, Set<UUID>> invites = new HashMap<>();
 
     public static PartyData get(ServerLevel level) {
         return level.getServer().overworld().getDataStorage().computeIfAbsent(
@@ -79,6 +81,16 @@ public class PartyData extends SavedData {
         }
     }
 
+    public void invite(UUID leader, UUID player) {
+        invites.computeIfAbsent(player, key -> new HashSet<>()).add(leader);
+    }
+
+    /** Uses up the leader's invitation to this player, or returns false if there wasn't one. */
+    public boolean takeInvite(UUID leader, UUID player) {
+        Set<UUID> from = invites.get(player);
+        return from != null && from.remove(leader);
+    }
+
     public void removePlayerFromParty(UUID player) {
         Party party = playerPartyMap.get(player);
         if (party != null) {
@@ -92,6 +104,7 @@ public class PartyData extends SavedData {
     }
 
     public void disbandParty(UUID leader) {
+        invites.values().forEach(from -> from.remove(leader));
         Party party = parties.remove(leader);
         if (party != null) {
             for (UUID member : new HashSet<>(party.members)) {
@@ -105,19 +118,10 @@ public class PartyData extends SavedData {
     public static class Party {
         public final UUID leader;
         public final Set<UUID> members = Sets.newHashSet();
-        private boolean leaderInDimension = false;
 
         public Party(UUID leader) {
             this.leader = leader;
             members.add(leader);
-        }
-
-        public boolean isLeaderInDimension() {
-            return leaderInDimension;
-        }
-
-        public void setLeaderInDimension(boolean inDimension) {
-            this.leaderInDimension = inDimension;
         }
 
         public CompoundTag toNbt() {
@@ -128,7 +132,6 @@ public class PartyData extends SavedData {
                 memberList.add(StringTag.valueOf(uuid.toString()));
             }
             tag.put("members", memberList);
-            tag.putBoolean("leaderInDimension", leaderInDimension);
             return tag;
         }
 
@@ -141,7 +144,6 @@ public class PartyData extends SavedData {
                 UUID member = UUID.fromString(memberList.getString(i));
                 party.members.add(member);
             }
-            party.leaderInDimension = tag.getBoolean("leaderInDimension");
             return party;
         }
     }

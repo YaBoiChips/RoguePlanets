@@ -15,7 +15,8 @@ public enum AugmentTarget {
     CHESTPLATE(EquipmentSlot.CHEST, "Jacket"),
     LEGGINGS(EquipmentSlot.LEGS, "Pantaloons"),
     BOOTS(EquipmentSlot.FEET, "Boots"),
-    PICKAXE(null, "Pickaxe");
+    PICKAXE(null, "Pickaxe"),
+    SWORD(null, "Sword");
 
     private final EquipmentSlot equipmentSlot;
     private final String label;
@@ -36,9 +37,10 @@ public enum AugmentTarget {
 
     /** Whether this stack is the planet gear this target refers to. */
     public boolean matches(ItemStack stack) {
-        if (equipmentSlot == null) {
-            return stack.is(RPItems.PLANETEER_PICKAXE.get());
-        }
-        return stack.getItem() instanceof ExplorerSuit suit && suit.getEquipmentSlot() == equipmentSlot;
+        return switch (this) {
+            case PICKAXE -> stack.is(RPItems.PLANETEER_PICKAXE.get());
+            case SWORD -> stack.is(RPItems.PLANETEER_SWORD.get());
+            default -> stack.getItem() instanceof ExplorerSuit suit && suit.getEquipmentSlot() == equipmentSlot;
+        };
     }
 }

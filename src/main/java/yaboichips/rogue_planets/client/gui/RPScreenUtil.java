@@ -1,9 +1,14 @@
 package yaboichips.rogue_planets.client.gui;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
@@ -23,6 +28,15 @@ public class RPScreenUtil {
     private static final int SLOT_WELL = 0xFF2B2B2B;
 
     private RPScreenUtil() {
+    }
+
+    // Items still waiting on a texture would show as purple squares, so they borrow a vanilla icon.
+    public static ItemStack icon(Item item, Item standIn) {
+        Minecraft minecraft = Minecraft.getInstance();
+        ItemStack stack = new ItemStack(item);
+        BakedModel model = minecraft.getItemRenderer().getModel(stack, minecraft.level, minecraft.player, 0);
+        boolean missing = model.getParticleIcon().contents().name().equals(MissingTextureAtlasSprite.getLocation());
+        return missing ? new ItemStack(standIn) : stack;
     }
 
     public static void renderPanel(GuiGraphics guiGraphics, int x, int y, int width, int height) {

@@ -11,6 +11,7 @@ import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import yaboichips.rogue_planets.capabilties.player.PlayerDataUtils;
+import yaboichips.rogue_planets.common.items.PlanetGear;
 import yaboichips.rogue_planets.core.RPItems;
 import yaboichips.rogue_planets.core.RPMenus;
 
@@ -103,9 +104,10 @@ public class MerchantMenu extends AbstractContainerMenu {
 
     private void purchase(ServerPlayer player, MerchantSales sale) {
         ItemStack stack = sale.item().copy();
-        boolean pickaxe = stack.is(RPItems.PLANETEER_PICKAXE.get());
-        if (pickaxe && container.hasAnyOf(Set.of(stack.getItem()))) {
-            player.sendSystemMessage(Component.literal("You already have a pickaxe"));
+        boolean gear = PlanetGear.isGear(stack);
+        if (gear && container.hasAnyOf(Set.of(stack.getItem()))) {
+            String name = stack.is(RPItems.PLANETEER_SWORD.get()) ? "sword" : "pickaxe";
+            player.sendSystemMessage(Component.literal("You already have a " + name));
             return;
         }
         int missing = sale.price() - PlayerDataUtils.getCredits(player);
@@ -119,7 +121,7 @@ public class MerchantMenu extends AbstractContainerMenu {
         }
         this.container.addItem(stack);
         PlayerDataUtils.subCredits(player, sale.price());
-        if (pickaxe) {
+        if (gear) {
             player.sendSystemMessage(Component.literal("Don't Lose this one u BOZO"));
         }
     }

@@ -29,6 +29,7 @@ import java.util.function.Supplier;
  * Spawns waves of hostile mobs while a player is inside one of the dynamic
  * planet dimensions created by the Infiniverse API (see {@code CanonEntity#teleportToLevel}).
  * Wave intensity scales with how little O2 the player has left and how deep underground they are.
+ * Nothing comes while they are up at {@link #SPAWN_CEILING_Y} or higher, and nothing appears up there.
  */
 @Mod.EventBusSubscriber(modid = RoguePlanets.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class WaveSpawnEvents {
@@ -36,6 +37,7 @@ public class WaveSpawnEvents {
     // Matches miner_dimension's min_y / bedrock ceiling - used as the depth reference for intensity.
     private static final int DEEP_Y = -64;
     private static final int SURFACE_Y = 128;
+    public static final int SPAWN_CEILING_Y = 64;
 
     private static final long MIN_WAVE_INTERVAL_TICKS = 200;  // 10s at max intensity
     private static final long MAX_WAVE_INTERVAL_TICKS = 600;  // 30s at min intensity
@@ -81,6 +83,9 @@ public class WaveSpawnEvents {
             aliveWaveMobs.remove(uuid);
             return;
         }
+
+        // The clock is left alone up here, so bobbing across the line doesn't bring a wave every time.
+        if (player.getY() >= SPAWN_CEILING_Y) return;
 
         long dueTick = nextWaveTick.computeIfAbsent(uuid, id -> RoguePlanets.currentTick);
         if (RoguePlanets.currentTick < dueTick) return;
@@ -187,7 +192,7 @@ public class WaveSpawnEvents {
 
             for (int dy = -VERTICAL_SEARCH; dy <= VERTICAL_SEARCH; dy++) {
                 int y = centerY + dy;
-                if (y <= level.getMinBuildHeight() + 1 || y >= level.getMaxBuildHeight() - 1) continue;
+                if (y <= level.getMinBuildHeight() + 1 || y >= SPAWN_CEILING_Y) continue;
 
                 BlockPos pos = new BlockPos(x, y, z);
                 if (isValidSpawnPos(level, pos)) return pos;

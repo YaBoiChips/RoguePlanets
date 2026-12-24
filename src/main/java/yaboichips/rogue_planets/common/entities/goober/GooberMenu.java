@@ -9,6 +9,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
+import yaboichips.rogue_planets.common.entities.workers.merchant.MerchantBuy;
 import yaboichips.rogue_planets.core.RPMenus;
 
 public class GooberMenu extends AbstractContainerMenu {
@@ -27,7 +28,12 @@ public class GooberMenu extends AbstractContainerMenu {
         this.goober = goober;
 
         for (int i = 0; i < gooberSlots; i++) {
-            this.addSlot(new Slot(container, i, slotX(i, gooberSlots), slotY(i)));
+            this.addSlot(new Slot(container, i, slotX(i, gooberSlots), slotY(i)) {
+                @Override
+                public boolean mayPlace(ItemStack stack) {
+                    return canCarry(stack);
+                }
+            });
         }
         int inventoryY = getPlayerInventoryY();
         for (int row = 0; row < 3; row++) {
@@ -42,6 +48,11 @@ public class GooberMenu extends AbstractContainerMenu {
 
     public GooberMenu(int id, Inventory playerInventory, FriendlyByteBuf buf) {
         this(id, playerInventory, new SimpleContainer(GooberData.MAX_SLOTS), buf.readVarInt(), null);
+    }
+
+    /** The bag only takes what the company buys. Anything else already in it can still be taken out. */
+    private static boolean canCarry(ItemStack stack) {
+        return MerchantBuy.priceOf(stack.getItem()) >= 0;
     }
 
     // Each row is centred, so the first five slots and any half row sit in the middle of the panel.
@@ -72,7 +83,7 @@ public class GooberMenu extends AbstractContainerMenu {
             if (!this.moveItemStackTo(original, gooberSlots, this.slots.size(), true)) {
                 return ItemStack.EMPTY;
             }
-        } else if (!this.moveItemStackTo(original, 0, gooberSlots, false)) {
+        } else if (!canCarry(original) || !this.moveItemStackTo(original, 0, gooberSlots, false)) {
             return ItemStack.EMPTY;
         }
 

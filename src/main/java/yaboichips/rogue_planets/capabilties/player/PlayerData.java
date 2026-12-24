@@ -32,6 +32,8 @@ public class PlayerData implements IPlayerData{
     private boolean equipmentStashed;
     private final GooberData gooberData = new GooberData();
     private final Set<String> merchantFavorites = new LinkedHashSet<>();
+    // Every planet gets a new name, so an entry never gets in the way of a later one.
+    private final Set<String> leftPlanets = new LinkedHashSet<>();
     // Survives lay offs, unlike the gear itself.
     private final Map<AugmentTarget, Integer> gearResets = new EnumMap<>(AugmentTarget.class);
 
@@ -128,6 +130,11 @@ public class PlayerData implements IPlayerData{
 
 
     @Override
+    public Set<String> getLeftPlanets() {
+        return leftPlanets;
+    }
+
+    @Override
     public int getGearResets(AugmentTarget target) {
         return gearResets.getOrDefault(target, 0);
     }
@@ -167,6 +174,9 @@ public class PlayerData implements IPlayerData{
         ListTag favorites = new ListTag();
         merchantFavorites.forEach(id -> favorites.add(StringTag.valueOf(id)));
         tag.put("MerchantFavorites", favorites);
+        ListTag left = new ListTag();
+        leftPlanets.forEach(planet -> left.add(StringTag.valueOf(planet)));
+        tag.put("LeftPlanets", left);
         CompoundTag resets = new CompoundTag();
         gearResets.forEach((target, count) -> resets.putInt(target.name(), count));
         tag.put("GearResets", resets);
@@ -206,6 +216,13 @@ public class PlayerData implements IPlayerData{
             CompoundTag resets = tag.getCompound("GearResets");
             for (AugmentTarget target : AugmentTarget.values()) {
                 if (resets.contains(target.name())) this.gearResets.put(target, resets.getInt(target.name()));
+            }
+        }
+        if (tag.contains("LeftPlanets")) {
+            this.leftPlanets.clear();
+            ListTag left = tag.getList("LeftPlanets", Tag.TAG_STRING);
+            for (int i = 0; i < left.size(); i++) {
+                this.leftPlanets.add(left.getString(i));
             }
         }
         if (tag.contains("MerchantFavorites")) {

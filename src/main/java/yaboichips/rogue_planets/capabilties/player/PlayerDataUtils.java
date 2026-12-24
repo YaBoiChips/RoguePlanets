@@ -1,9 +1,11 @@
 package yaboichips.rogue_planets.capabilties.player;
 
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraftforge.items.ItemHandlerHelper;
 import yaboichips.rogue_planets.capabilties.RogueCapabilities;
 import yaboichips.rogue_planets.network.RoguePackets;
@@ -33,6 +35,16 @@ public class PlayerDataUtils {
 
     public static boolean getIsInitiated(ServerPlayer player) {
         return player.getCapability(RogueCapabilities.PLAYER_DATA).map(IPlayerData::getIsInitiated).orElse(false);
+    }
+
+    public static void addLeftPlanet(ServerPlayer player, ResourceKey<Level> planet) {
+        player.getCapability(RogueCapabilities.PLAYER_DATA)
+                .ifPresent(cap -> cap.getLeftPlanets().add(planet.location().toString()));
+    }
+
+    public static boolean hasLeft(ServerPlayer player, ResourceKey<Level> planet) {
+        return player.getCapability(RogueCapabilities.PLAYER_DATA)
+                .map(cap -> cap.getLeftPlanets().contains(planet.location().toString())).orElse(false);
     }
 
     public static int getCredits(ServerPlayer player) {

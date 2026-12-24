@@ -10,7 +10,7 @@ import net.minecraft.world.item.Items;
 public enum GooberUpgrade {
     STORAGE("storage", "Storage", "+" + GooberData.SLOTS_PER_UPGRADE + " slots", Items.CHEST,
             (GooberData.MAX_SLOTS - GooberData.BASE_SLOTS) / GooberData.SLOTS_PER_UPGRADE, 100, 50),
-    COMBAT("combat", "Combat", "Bites foes", Items.IRON_SWORD, 1, 250, 0),
+    COMBAT("combat", "Combat", "Bites foes", Items.IRON_SWORD, 10, 250, 50),
     PATH_THREE("path_three", "???", "", Items.BARRIER, 0, 0, 0),
     PATH_FOUR("path_four", "???", "", Items.BARRIER, 0, 0, 0);
 

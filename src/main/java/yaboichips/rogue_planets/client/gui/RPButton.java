@@ -33,8 +33,8 @@ public class RPButton extends Button {
         return this;
     }
 
-    @Override
-    public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+    /** The button without its label or icon, for subclasses that lay out their own. */
+    protected void renderFace(GuiGraphics guiGraphics) {
         boolean hovered = isHoveredOrFocused();
         int x = getX();
         int y = getY();
@@ -45,6 +45,13 @@ public class RPButton extends Button {
         if (!active) {
             guiGraphics.fill(x + 2, y + 2, x + width - 2, y + height - 2, 0x90000000);
         }
+    }
+
+    @Override
+    public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTicks) {
+        renderFace(guiGraphics);
+        int x = getX();
+        int y = getY();
 
         ItemStack stack = icon == null ? ItemStack.EMPTY : icon.get();
         boolean hasIcon = stack != null && !stack.isEmpty();

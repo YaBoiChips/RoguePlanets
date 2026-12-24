@@ -1,10 +1,15 @@
 package yaboichips.rogue_planets.common.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.server.level.ServerPlayer;
 import yaboichips.rogue_planets.common.nbt.parties.PartyData;
 
@@ -25,7 +30,6 @@ public class PartyCommand {
                             }
 
                             data.createParty(player.getUUID());
-                            data.getParty(player.getUUID()).setLeaderInDimension(false);
                             ctx.getSource().sendSuccess(() -> Component.literal("Party created."), false);
                             return 1;
                         }))
@@ -36,7 +40,11 @@ public class PartyCommand {
                                     ServerPlayer target = EntityArgument.getPlayer(ctx, "target");
                                     PartyData data = PartyData.get(player.serverLevel());
 
-                                    if (!data.isLeader(player.getUUID())) {
+                                    if (target.getUUID().equals(player.getUUID())) {
+                                        ctx.getSource().sendFailure(Component.literal("You can't invite yourself."));
+                                        return 0;
+                                    }
+                                    if (data.isInParty(player.getUUID()) && !data.isLeader(player.getUUID())) {
                                         ctx.getSource().sendFailure(Component.literal("Only the party leader can invite."));
                                         return 0;
                                     }
@@ -44,12 +52,22 @@ public class PartyCommand {
                                         ctx.getSource().sendFailure(Component.literal("That player is already in a party."));
                                         return 0;
                                     }
+                                    if (!data.isInParty(player.getUUID())) {
+                                        data.createParty(player.getUUID());
+                                        ctx.getSource().sendSuccess(() -> Component.literal("Party created."), false);
+                                    }
 
-                                    data.addPlayerToParty(player.getUUID(), target.getUUID());
+                                    data.invite(player.getUUID(), target.getUUID());
                                     ctx.getSource().sendSuccess(() -> Component.literal("Invited " + target.getName().getString() + " to your party."), false);
-                                    target.sendSystemMessage(Component.literal("You've been added to " + player.getName().getString() + "'s party."));
+                                    target.sendSystemMessage(invitation(player.getGameProfile().getName()));
                                     return 1;
                                 })))
+                .then(Commands.literal("accept")
+                        .then(Commands.argument("leader", EntityArgument.player())
+                                .executes(ctx -> answerInvite(ctx, true))))
+                .then(Commands.literal("deny")
+                        .then(Commands.argument("leader", EntityArgument.player())
+                                .executes(ctx -> answerInvite(ctx, false))))
                 .then(Commands.literal("remove")
                         .then(Commands.argument("target", EntityArgument.player())
                                 .executes(ctx -> {
@@ -149,5 +167,46 @@ public class PartyCommand {
                             return 1;
                         }))
         );
+    }
+
+    private static int answerInvite(CommandContext<CommandSourceStack> ctx, boolean accept) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        ServerPlayer leader = EntityArgument.getPlayer(ctx, "leader");
+        PartyData data = PartyData.get(player.serverLevel());
+        String leaderName = leader.getGameProfile().getName();
+        String playerName = player.getGameProfile().getName();
+
+        // The invite is kept, so that they can leave their party and then accept it.
+        if (accept && data.isInParty(player.getUUID())) {
+            ctx.getSource().sendFailure(Component.literal("You're already in a party. Use /party leave first."));
+            return 0;
+        }
+        if (!data.takeInvite(leader.getUUID(), player.getUUID())) {
+            ctx.getSource().sendFailure(Component.literal("You don't have an invite from " + leaderName + "."));
+            return 0;
+        }
+        if (!accept) {
+            leader.sendSystemMessage(Component.literal(playerName + " denied your party invite."));
+            ctx.getSource().sendSuccess(() -> Component.literal("Invite denied."), false);
+            return 1;
+        }
+        data.addPlayerToParty(leader.getUUID(), player.getUUID());
+        leader.sendSystemMessage(Component.literal(playerName + " joined your party."));
+        ctx.getSource().sendSuccess(() -> Component.literal("You joined " + leaderName + "'s party."), false);
+        return 1;
+    }
+
+    private static Component invitation(String leader) {
+        return Component.literal(leader + " invited you to their party. ")
+                .append(button("[Accept]", ChatFormatting.GREEN, "/party accept " + leader))
+                .append(" ")
+                .append(button("[Deny]", ChatFormatting.RED, "/party deny " + leader));
+    }
+
+    private static Component button(String label, ChatFormatting color, String command) {
+        return Component.literal(label).withStyle(style -> style
+                .withColor(color)
+                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(command))));
     }
 }

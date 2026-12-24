@@ -6,86 +6,92 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.items.ItemHandlerHelper;
-import org.jetbrains.annotations.Nullable;
 import yaboichips.rogue_planets.capabilties.player.PlayerDataUtils;
 import yaboichips.rogue_planets.common.containers.PlanetArmorContainer;
 import yaboichips.rogue_planets.common.containers.PlanetInventoryContainer;
+import yaboichips.rogue_planets.common.entities.workers.GearMenu;
 import yaboichips.rogue_planets.common.items.LevelableItem;
 import yaboichips.rogue_planets.common.items.augments.AugmentTarget;
 import yaboichips.rogue_planets.common.items.augments.AugmentUtil;
 import yaboichips.rogue_planets.core.RPItems;
 import yaboichips.rogue_planets.core.RPMenus;
 
-import java.util.ArrayList;
 import java.util.List;
 
-/** No slots: just whether the player has earned their lay off, and the button to take it. */
-public class CEOMenu extends AbstractContainerMenu {
-    public static final int LAY_OFF_BUTTON = 0;
+/**
+ * Where a player picks which piece of gear to prestige, and is laid off for it. The gear slots are never
+ * shown; they are there so the client can read each piece's level.
+ */
+public class CEOMenu extends GearMenu {
     public static final int LAY_OFF_LEVEL = 20;
 
-    // Null on the client, which only hears about eligibility through the data slot.
-    @Nullable
-    private final Container inventory;
-    @Nullable
-    private final Container armor;
-    private final DataSlot eligible;
+    // How many times each piece has been prestiged, in AugmentTarget order.
+    private final DataSlot[] prestiges = new DataSlot[AugmentTarget.values().length];
 
-    public CEOMenu(int id, Inventory playerInventory, @Nullable Container inventory, @Nullable Container armor) {
-        super(RPMenus.CEO_MENU.get(), id);
-        this.inventory = inventory;
-        this.armor = armor;
-        this.eligible = addDataSlot(inventory == null ? DataSlot.standalone() : new DataSlot() {
-            @Override
-            public int get() {
-                return maxedGear().isEmpty() ? 0 : 1;
-            }
+    public CEOMenu(int id, Inventory playerInventory, Container inventory, Container armor) {
+        this(id, playerInventory, gearIn(inventory, armor), true);
+    }
 
-            @Override
-            public void set(int value) {
-            }
-        });
+    private CEOMenu(int id, Inventory playerInventory, Container gear, boolean server) {
+        super(RPMenus.CEO_MENU.get(), id, playerInventory);
+        for (AugmentTarget target : AugmentTarget.values()) {
+            addGearSlot(gear, target, 0, 0, () -> false);
+        }
+        for (AugmentTarget target : AugmentTarget.values()) {
+            prestiges[target.ordinal()] = addDataSlot(!server ? DataSlot.standalone() : new DataSlot() {
+                @Override
+                public int get() {
+                    return PlayerDataUtils.getGearResets((ServerPlayer) player, target);
+                }
+
+                @Override
+                public void set(int value) {
+                }
+            });
+        }
     }
 
     public CEOMenu(int id, Inventory inventory, FriendlyByteBuf buf) {
-        this(id, inventory, (Container) null, null);
+        this(id, inventory, emptyGear(), false);
     }
 
-    public boolean canLayOff() {
-        return eligible.get() != 0;
+    /** The level of the piece in storage, or 0 if there isn't one. */
+    public int getGearLevel(AugmentTarget target) {
+        ItemStack stack = getGear(target);
+        return stack.getItem() instanceof LevelableItem levelable ? levelable.getLevel(stack) : 0;
     }
 
-    // The pieces that have been levelled far enough to count towards a lay off.
-    private List<AugmentTarget> maxedGear() {
-        List<AugmentTarget> maxed = new ArrayList<>();
-        for (AugmentTarget target : AugmentTarget.values()) {
-            ItemStack stack = AugmentUtil.getTargetItem(target, armor, inventory);
-            if (stack.getItem() instanceof LevelableItem levelable && levelable.getLevel(stack) >= LAY_OFF_LEVEL) {
-                maxed.add(target);
-            }
-        }
-        return maxed;
+    /** Whether a piece has been levelled far enough to be prestiged. */
+    public boolean canPrestige(AugmentTarget target) {
+        return getGearLevel(target) >= LAY_OFF_LEVEL;
     }
 
+    public int getPrestiges(AugmentTarget target) {
+        return prestiges[target.ordinal()].get();
+    }
+
+    /** Prestiges the piece whose ordinal is {@code id} and lays the player off. Runs on the server. */
     @Override
     public boolean clickMenuButton(Player clicker, int id) {
-        if (id != LAY_OFF_BUTTON || inventory == null || !(clicker instanceof ServerPlayer serverPlayer)) return false;
-        layOff(serverPlayer);
+        if (!(clicker instanceof ServerPlayer serverPlayer) || id < 0 || id >= AugmentTarget.values().length) return false;
+        // The old gear stays in storage until they are rehired, so this stops a second lay off for it.
+        if (!PlayerDataUtils.getIsInitiated(serverPlayer)) return false;
+
+        AugmentTarget target = AugmentTarget.values()[id];
+        if (!canPrestige(target)) {
+            serverPlayer.sendSystemMessage(Component.literal("You haven't worked long enough for the lay off, come back to me with a Level " + LAY_OFF_LEVEL + " Item"));
+            return false;
+        }
+        layOff(serverPlayer, target);
         return true;
     }
 
-    private void layOff(ServerPlayer serverPlayer) {
-        List<AugmentTarget> maxed = maxedGear();
-        if (maxed.isEmpty()) {
-            serverPlayer.sendSystemMessage(Component.literal("You haven't worked long enough for the lay off, come back to me with a Level 20 Item"));
-            return;
-        }
+    private void layOff(ServerPlayer serverPlayer, AugmentTarget target) {
         PlayerDataUtils.setInitiated(serverPlayer, false);
-        maxed.forEach(target -> PlayerDataUtils.addGearReset(serverPlayer, target));
+        PlayerDataUtils.addGearReset(serverPlayer, target);
 
         // The gear is about to be replaced, so whatever is installed on it comes back.
         int recovered = recoverFromStorage(serverPlayer)
@@ -96,6 +102,8 @@ public class CEOMenu extends AbstractContainerMenu {
 
         String severance = recovered > 0 ? ", and your " + recovered + " back as severance." : ".";
         serverPlayer.sendSystemMessage(Component.literal("If you worked longer we would have had to pay you benefits. Here's an Augment for your trouble" + severance));
+        int count = PlayerDataUtils.getGearResets(serverPlayer, target);
+        serverPlayer.sendSystemMessage(Component.literal("Your " + target.getLabel() + " has been prestiged " + count + (count == 1 ? " time." : " times.")));
     }
 
     /** Strips every augment off the gear in storage and says how many there were. */
@@ -117,15 +125,5 @@ public class CEOMenu extends AbstractContainerMenu {
 
     private static void giveAugments(ServerPlayer player, int count) {
         ItemHandlerHelper.giveItemToPlayer(player, new ItemStack(RPItems.AUGMENT.get(), count));
-    }
-
-    @Override
-    public ItemStack quickMoveStack(Player player, int index) {
-        return ItemStack.EMPTY;
-    }
-
-    @Override
-    public boolean stillValid(Player player) {
-        return true;
     }
 }

@@ -38,6 +38,7 @@ public record MerchantSales(ItemStack item, int price, Category category) {
     public static final MerchantSales GOOBERS_DELIGHT = register(new MerchantSales(RPItems.GOOBERS_DELIGHT.get().getDefaultInstance(), 15, Category.FOOD));
 
     public static final MerchantSales STONE_SWORD = register(new MerchantSales(Items.STONE_SWORD.getDefaultInstance(), 10, Category.COMBAT));
+    public static final MerchantSales SWORD = register(new MerchantSales(RPItems.PLANETEER_SWORD.get().getDefaultInstance(), 0, Category.COMBAT));
 
     public static final MerchantSales PICKAXE = register(new MerchantSales(RPItems.PLANETEER_PICKAXE.get().getDefaultInstance(), 0, Category.UTILITY));
     public static final MerchantSales SPACE_TORCH = register(new MerchantSales(RPItems.SPACE_TORCH.get().getDefaultInstance(), 2, Category.UTILITY));

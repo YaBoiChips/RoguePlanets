@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -177,10 +178,7 @@ public class RoguePlanets {
 
         // Check if the dimension the player is leaving is a planet
         if (isPlanet(fromDimension)) {
-            if (event.getEntity().getServer().getLevel(fromDimension).players().isEmpty()) {
-                InfiniverseAPI.get().markDimensionForUnregistration(event.getEntity().getServer(), fromDimension);
-                DimensionSeeds.remove(fromDimension);
-            }
+            discardIfEmpty(event.getEntity().getServer(), fromDimension);
         }
         // The new player entity starts with blank data, whether it replaces a dead one or one
         // coming back through the End's exit portal, so always carry it across.
@@ -191,6 +189,9 @@ public class RoguePlanets {
                     // Only does anything if they died mid-trip.
                     if (event.isWasDeath()) {
                         newStore.getGooberData().loseTrip();
+                        if (isPlanet(fromDimension)) {
+                            newStore.getLeftPlanets().add(fromDimension.location().toString());
+                        }
                     }
                 })
         );
@@ -207,15 +208,22 @@ public class RoguePlanets {
         ResourceKey<Level> fromDimension = event.getFrom();
         if (!isPlanet(fromDimension)) return;
         if (event.getEntity() instanceof ServerPlayer player) {
+            PlayerDataUtils.addLeftPlanet(player, fromDimension);
             GooberTrips.leave(player, fromDimension);
             // However they got off the planet, they get their own things back.
             if (!isPlanet(event.getTo())) {
                 PlayerDataUtils.restoreInventory(player);
             }
         }
-        if (event.getEntity().getServer().getLevel(fromDimension).players().isEmpty()) {
-            InfiniverseAPI.get().markDimensionForUnregistration(event.getEntity().getServer(), fromDimension);
-            DimensionSeeds.remove(fromDimension);
+        discardIfEmpty(event.getEntity().getServer(), fromDimension);
+    }
+
+    // Someone still on the death screen may come from a planet that everyone else has since left, and it's gone.
+    private void discardIfEmpty(MinecraftServer server, ResourceKey<Level> planet) {
+        ServerLevel level = server.getLevel(planet);
+        if (level != null && level.players().isEmpty()) {
+            InfiniverseAPI.get().markDimensionForUnregistration(server, planet);
+            DimensionSeeds.remove(planet);
         }
     }
 

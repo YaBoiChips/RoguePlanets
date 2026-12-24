@@ -5,7 +5,8 @@ import java.util.Set;
 
 /**
  * Every augment that can be installed on an {@link yaboichips.rogue_planets.common.items.ExplorerSuit}
- * piece or the {@link yaboichips.rogue_planets.common.items.tools.PlaneteerPickaxe} at the Augmentor.
+ * piece, the {@link yaboichips.rogue_planets.common.items.tools.PlaneteerPickaxe} or the
+ * {@link yaboichips.rogue_planets.common.items.tools.PlaneteerSword} at the Augmentor.
  * Only one augment can live on a given item at a time (see {@link AugmentUtil}).
  */
 public enum AugmentType {
@@ -24,7 +25,11 @@ public enum AugmentType {
 
     BERSERK_MINING("Berserk Mining", "Mines faster the more worn down the pickaxe is", AugmentTarget.PICKAXE),
     WALL_JUMP("Wall Jump", "Right click to launch yourself forward and up", AugmentTarget.PICKAXE),
-    VEIN_MINING("Vein Mining", "Breaks the whole connected ore vein at once", AugmentTarget.PICKAXE);
+    VEIN_MINING("Vein Mining", "Breaks the whole connected ore vein at once", AugmentTarget.PICKAXE),
+
+    DASH("Dash", "Right click to dash forward", AugmentTarget.SWORD),
+    HILT_SMASH("Hilt Smash", "Sneak + right click: 20 damage and knockback, 30s recharge", AugmentTarget.SWORD),
+    VAMPIRE("Vampire", "Heals a heart for every 4 hearts of damage the sword deals", AugmentTarget.SWORD);
 
     private final String displayName;
     private final String description;

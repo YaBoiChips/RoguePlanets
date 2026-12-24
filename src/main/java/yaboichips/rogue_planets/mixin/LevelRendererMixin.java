@@ -27,7 +27,10 @@ public class LevelRendererMixin {
     private static final ResourceLocation SKYBOX_TEXTURE = new ResourceLocation(RoguePlanets.MODID, "textures/environment/skybox.png");
 
 
-    @Inject(method = "renderSky(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FLnet/minecraft/client/Camera;ZLjava/lang/Runnable;)V", at = @At("HEAD"), cancellable = true)
+    @Inject(method = {
+            "renderSky(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FLnet/minecraft/client/Camera;ZLjava/lang/Runnable;)V",
+            "m_202423_(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FLnet/minecraft/client/Camera;ZLjava/lang/Runnable;)V"
+    }, at = @At("HEAD"), cancellable = true, remap = false)
     private void renderCustomSky(PoseStack poseStack, Matrix4f p_2525534_, float p_202426_, Camera p_202427_, boolean p_202428_, Runnable p_202429_, CallbackInfo ci) {
         if (this.minecraft.level != null) {
             if (this.minecraft.level.dimension().location().getNamespace().equals("rogueplanets")) {

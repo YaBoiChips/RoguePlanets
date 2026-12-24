@@ -17,6 +17,7 @@ import yaboichips.rogue_planets.common.items.crystals.Chlorosynth;
 import yaboichips.rogue_planets.common.items.crystals.Electryte;
 import yaboichips.rogue_planets.common.items.crystals.Pyrolith;
 import yaboichips.rogue_planets.common.items.tools.PlaneteerPickaxe;
+import yaboichips.rogue_planets.common.items.tools.PlaneteerSword;
 import yaboichips.rogue_planets.common.items.tools.PortAPlatformItem;
 
 
@@ -49,6 +50,7 @@ public class RPItems {
 
     //Tools & Armor
     public static final RegistryObject<Item> PLANETEER_PICKAXE = ITEMS.register("planeteer_pickaxe", PlaneteerPickaxe::new);
+    public static final RegistryObject<Item> PLANETEER_SWORD = ITEMS.register("planeteer_sword", PlaneteerSword::new);
     public static final RegistryObject<Item> PLANETEER_HELMET = ITEMS.register("planeteer_helmet", () -> new ExplorerSuit(ArmorMaterials.GOLD, ArmorItem.Type.HELMET, new Item.Properties()));
     public static final RegistryObject<Item> PLANETEER_CHESTPLATE = ITEMS.register("planeteer_chestplate", () -> new ExplorerSuit(ArmorMaterials.GOLD, ArmorItem.Type.CHESTPLATE, new Item.Properties()));
     public static final RegistryObject<Item> PLANETEER_LEGGINGS = ITEMS.register("planeteer_leggings", () -> new ExplorerSuit(ArmorMaterials.GOLD, ArmorItem.Type.LEGGINGS, new Item.Properties()));

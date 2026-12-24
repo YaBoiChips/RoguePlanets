@@ -53,6 +53,7 @@ import yaboichips.rogue_planets.common.items.PlanetGear;
 import yaboichips.rogue_planets.common.items.augments.AugmentTarget;
 import yaboichips.rogue_planets.common.items.augments.AugmentUtil;
 import yaboichips.rogue_planets.common.nbt.parties.PartyData;
+import yaboichips.rogue_planets.common.world.CanonSite;
 import yaboichips.rogue_planets.common.world.DimensionSeeds;
 import yaboichips.rogue_planets.core.RPEntities;
 
@@ -110,29 +111,30 @@ public class CanonEntity extends Entity implements GeoEntity {
         // Clicking again during a launch would queue a second one, which would fire them straight back.
         if (isLaunching(serverPlayer)) return InteractionResult.SUCCESS;
 
-        PartyData partyData = PartyData.get(serverPlayer.serverLevel());
-        if (PlayerDataUtils.getIsInitiated(serverPlayer)) {
-            if (partyData.isInParty(serverPlayer.getUUID())) {
-                if (partyData.isLeader(serverPlayer.getUUID())) {
-                    partyData.getParty(serverPlayer.getUUID()).setLeaderInDimension(true);
-                    scheduleLaunch(player);
-                    return InteractionResult.SUCCESS;
-                } else if (partyData.getParty(serverPlayer.getUUID()).isLeaderInDimension()
-                        && getLeaderOnPlanet(serverPlayer, partyData) != null) {
-                    scheduleLaunch(player);
-                    return InteractionResult.SUCCESS;
-                } else {
-                    player.sendSystemMessage(Component.literal("Party Leader must enter first"));
-                    return InteractionResult.FAIL;
-                }
-            } else {
-                scheduleLaunch(player);
-                return InteractionResult.SUCCESS;
-            }
-        } else {
+        // The way home is always open, whatever has become of the rest of the party.
+        if (serverPlayer.level().dimension() != Level.OVERWORLD) {
+            scheduleLaunch(player);
+            return InteractionResult.SUCCESS;
+        }
+        if (!PlayerDataUtils.getIsInitiated(serverPlayer)) {
             player.sendSystemMessage(Component.literal("Talk to the CEO First"));
             return InteractionResult.FAIL;
         }
+        PartyData partyData = PartyData.get(serverPlayer.serverLevel());
+        if (partyData.isInParty(serverPlayer.getUUID()) && !partyData.isLeader(serverPlayer.getUUID())) {
+            ServerPlayer leader = getLeaderOnPlanet(serverPlayer, partyData);
+            if (leader == null) {
+                player.sendSystemMessage(Component.literal("Party Leader must enter first"));
+                return InteractionResult.FAIL;
+            }
+            if (PlayerDataUtils.hasLeft(serverPlayer, leader.level().dimension())) {
+                player.sendSystemMessage(Component.literal(
+                        "You've already left this planet. Wait for your Party Leader to launch to a new one, or use /party leave."));
+                return InteractionResult.FAIL;
+            }
+        }
+        scheduleLaunch(player);
+        return InteractionResult.SUCCESS;
     }
 
     public void scheduleLaunch(Player player) {
@@ -194,6 +196,9 @@ public class CanonEntity extends Entity implements GeoEntity {
                 serverPlayer.teleportTo(leader.serverLevel(), landing.getX() + 0.5, 145, landing.getZ() + 0.5, 0, 0);
                 serverPlayer.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 120));
                 swapToPlanetInventory(serverPlayer);
+                // The planet inventory is in place, so the compass won't be overwritten by it.
+                BlockPos canon = CanonSite.get(leader.serverLevel());
+                if (canon != null) giveCompass(serverPlayer, leader.serverLevel(), canon);
                 GooberTrips.arrive(serverPlayer, 120);
             } else {
                 ResourceKey<Level> dimensionKey = ResourceKey.create(Registries.DIMENSION,
@@ -270,6 +275,12 @@ public class CanonEntity extends Entity implements GeoEntity {
         canon.setGlowingTag(true);
         level.addFreshEntity(canon);
 
+        CanonSite.set(level, platformY);
+        giveCompass(player, level, platformY);
+    }
+
+    // A compass that leads back to the canon, the only way home.
+    private static void giveCompass(ServerPlayer player, ServerLevel level, BlockPos canon) {
         player.getInventory().items.replaceAll(stack -> stack.is(Items.COMPASS) ? ItemStack.EMPTY : stack);
 
         ItemStack compass = new ItemStack(Items.COMPASS);
@@ -277,9 +288,9 @@ public class CanonEntity extends Entity implements GeoEntity {
         nbt.putBoolean("LodestoneTracked", false); // no actual lodestone block needed
         nbt.putString("LodestoneDimension", level.dimension().location().toString());
         CompoundTag lodestonePos = new CompoundTag();
-        lodestonePos.putInt("X", x);
-        lodestonePos.putInt("Y", foundY);
-        lodestonePos.putInt("Z", z);
+        lodestonePos.putInt("X", canon.getX());
+        lodestonePos.putInt("Y", canon.getY());
+        lodestonePos.putInt("Z", canon.getZ());
         nbt.put("LodestonePos", lodestonePos);
 
         if (!player.getInventory().add(compass)) {

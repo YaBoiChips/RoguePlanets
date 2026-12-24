@@ -5,6 +5,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -88,6 +89,8 @@ public class GooberEntity extends TamableAnimal implements GeoEntity {
     private final AnimatableInstanceCache animatableInstanceCache = GeckoLibUtil.createInstanceCache(this);
 
     private int closingTicks;
+    // Kept here rather than in the attack goal, which forgets its cooldown every time it restarts.
+    private int nextBiteTick;
     private boolean dropping;
     // Highest point since it last had footing.
     private double fallPeakY = -Double.MAX_VALUE;
@@ -100,7 +103,7 @@ public class GooberEntity extends TamableAnimal implements GeoEntity {
         return Mob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 20.0D)
                 .add(Attributes.MOVEMENT_SPEED, 0.3D)
-                .add(Attributes.ATTACK_DAMAGE, 4.0D)
+                .add(Attributes.ATTACK_DAMAGE, GooberData.attackDamage(1))
                 .add(Attributes.FOLLOW_RANGE, 32.0D);
     }
 
@@ -125,6 +128,13 @@ public class GooberEntity extends TamableAnimal implements GeoEntity {
             @Override
             public boolean canUse() {
                 return canFight() && super.canUse();
+            }
+
+            @Override
+            protected void checkAndPerformAttack(LivingEntity target, double distanceSquared) {
+                if (distanceSquared <= getAttackReachSqr(target)) {
+                    bite(target);
+                }
             }
         });
         this.goalSelector.addGoal(4, new GooberFollowOwnerGoal(this));
@@ -152,9 +162,24 @@ public class GooberEntity extends TamableAnimal implements GeoEntity {
     }
 
     private boolean canFight() {
-        if (dropping || !(getOwner() instanceof ServerPlayer owner)) return false;
+        return !dropping && combatLevel() > 0;
+    }
+
+    // Read from the owner each time, so an upgrade counts straight away.
+    private int combatLevel() {
+        if (!(getOwner() instanceof ServerPlayer owner)) return 0;
         GooberData data = PlayerDataUtils.getGooberData(owner);
-        return data != null && data.canFight();
+        return data == null ? 0 : data.getLevel(GooberUpgrade.COMBAT);
+    }
+
+    // Hits as hard and as often as the combat level allows.
+    private void bite(LivingEntity target) {
+        int level = combatLevel();
+        if (level <= 0 || tickCount < nextBiteTick) return;
+        nextBiteTick = tickCount + GooberData.attackTicks(level);
+        getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(GooberData.attackDamage(level));
+        swing(InteractionHand.MAIN_HAND);
+        doHurtTarget(target);
     }
 
     @Override
@@ -352,6 +377,12 @@ public class GooberEntity extends TamableAnimal implements GeoEntity {
     @Override
     public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
         return false;
+    }
+
+    // Nothing hurts it. /kill and the void still remove one, as they do the workers.
+    @Override
+    public boolean isInvulnerableTo(DamageSource source) {
+        return !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || super.isInvulnerableTo(source);
     }
 
     @Override

@@ -4,13 +4,9 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
-import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 import yaboichips.rogue_planets.client.KeyBindings;
 import yaboichips.rogue_planets.client.gui.RPButton;
@@ -219,7 +215,7 @@ public class PlaneteerInfoScreen extends Screen {
 
         text = textPane(pageX, pageY);
         for (GuideContent.Gear gear : page.entries()) {
-            text.entry(icon(gear.item().get(), gear.standIn()), Component.literal(gear.name()));
+            text.entry(RPScreenUtil.icon(gear.item().get(), gear.standIn()), Component.literal(gear.name()));
             text.paragraph(Component.literal(gear.text()));
             if (gear.target() != null) {
                 text.line(Component.literal("Augments:"));
@@ -234,14 +230,6 @@ public class PlaneteerInfoScreen extends Screen {
             }
             text.gap(8);
         }
-    }
-
-    // Items still waiting on a texture would show as purple squares, so they borrow a vanilla icon.
-    private ItemStack icon(Item item, Item standIn) {
-        ItemStack stack = new ItemStack(item);
-        BakedModel model = this.minecraft.getItemRenderer().getModel(stack, this.minecraft.level, this.minecraft.player, 0);
-        boolean missing = model.getParticleIcon().contents().name().equals(MissingTextureAtlasSprite.getLocation());
-        return missing ? new ItemStack(standIn) : stack;
     }
 
     private void initGooberPage() {
