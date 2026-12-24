@@ -63,19 +63,26 @@ import static yaboichips.rogue_planets.core.world.RPFeatures.FEATURES;
 @Mod(RoguePlanets.MODID)
 public class RoguePlanets {
 
-    // Define mod id in a common place for everything to reference
     public static final String MODID = "rogueplanets";
-    // Directly reference a slf4j logger
     private static final Logger LOGGER = LogUtils.getLogger();
     public static long currentTick = 0;
-    // A list per tick, so tasks due on the same one don't replace each other.
     private static final TreeMap<Long, List<Runnable>> scheduledTasks = new TreeMap<>();
     public static ResourceKey<Level> MINER_DIMENSION = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(MODID, "miner_dimension"));
 
     /*
-    TODO GET MOB SPAWNS WORKING
     TODO MAKE PLANET DARK
-    TODO PLATFORM THROWABLE THING
+    TODO REMINDER TO PUT STUFF IN GOOBER
+    TODO LIMIT THE AMOUNT OF MOBS THAT SPAWN BASED ON HOW DEEP YOU ARE. LOWER THE FREQUENCY OF MOBS SPAWNING
+    TODO MAKE FOOD SOURCE FROM ENEMIES THATS REAL BAD ie rotten flesh
+    TODO REBALANCE ORES STARTING AT Y80
+    TODO SMALLER POIS FOR MID SECTION
+    TODO split up the ores on diff planets, add supply/demand system
+    TODO goober item pick up skill tree
+    TODO remodel cannon
+    TODO fix workshop structure
+    TODO add loot chests and random loot items
+    TODO make rope attach to the side of blocks
+    TODO more dimensions (fire, poison)
      */
 
     public RoguePlanets() {
@@ -97,7 +104,6 @@ public class RoguePlanets {
 
     public void onCommonSetup(FMLCommonSetupEvent event) {
         RoguePackets.registerPackets();
-        // As compostable as weeping vines. The map isn't thread safe, hence the queue.
         event.enqueueWork(() -> ComposterBlock.COMPOSTABLES.put(RPBlocks.VOID_VINES.get().asItem(), 0.5F));
     }
 
@@ -117,12 +123,10 @@ public class RoguePlanets {
         event.put(RPEntities.ALIEN.get(), GenericMonster.createAttributes().build());
     }
 
-    /** Runs {@code task} on the server thread {@code delay} ticks from now. Only call this from that thread. */
     public static void scheduleTask(long delay, Runnable task) {
         scheduledTasks.computeIfAbsent(currentTick + delay, tick -> new ArrayList<>()).add(task);
     }
 
-    /** Whether this is one of the planets the canon makes. */
     public static boolean isPlanet(ResourceKey<Level> dimension) {
         return dimension.location().getNamespace().equals(MODID) && dimension.location().getPath().contains("planet");
     }
